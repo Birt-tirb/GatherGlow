@@ -24,6 +24,7 @@ local gatheringChimes = {
 }
 local encounterGrace = 25
 local chimeEncounters = {}
+local recentChimeEncounter
 
 local interactSetting = "softTargetInteract"
 local objectSetting = "SoftTargetIconGameObject"
@@ -324,6 +325,12 @@ local function HasSkinnableTooltip(unit)
     end
 end
 
+local function GetUnitCursorKind(unit)
+    if IsKnownTrue(SetUnitCursorTexture(cursor, unit, nil, true)) then
+        return ReadCursorKind(cursor)
+    end
+end
+
 local function GetKind(plate, unit)
     local unitFrame = plate.UnitFrame
     local icon = unitFrame and unitFrame.SoftTargetFrame and unitFrame.SoftTargetFrame.Icon
@@ -333,9 +340,7 @@ local function GetKind(plate, unit)
             return kind
         end
     end
-    if IsKnownTrue(SetUnitCursorTexture(cursor, unit, nil, true)) then
-        return ReadCursorKind(cursor)
-    end
+    return GetUnitCursorKind(unit)
 end
 
 local function ClearGlow()
@@ -356,19 +361,27 @@ local function UpdateGatheringChime(plate, kind, unit)
     end
 
     local guid = UnitGUID(unit)
-    if issecretvalue(guid) then
+    if issecretvalue(guid) or type(guid) ~= "string" or guid == "" then
         guid = nil
     end
+    local now = GetTime()
     local encounter = guid and chimeEncounters[guid]
-    local previousPlate = chimeEncounters[plate]
-    -- Reuse the record if the same plate toggles between readable and opaque
-    -- identity, but never match two different readable GUIDs.
-    if not encounter and previousPlate and previousPlate.kind == kind
-        and (not guid or not previousPlate.guid) then
-        encounter = previousPlate
+    local function CanReuse(previous)
+        return previous and previous.kind == kind
+            and now - previous.lastSeen < encounterGrace
+            and (not guid or not previous.guid or guid == previous.guid)
+            and (not plate or not previous.plate or plate == previous.plate)
+    end
+    -- Keep the encounter when a plate or readable identity appears later.
+    -- Prefer the current detection to an old record on a recycled plate.
+    if not encounter then
+        if CanReuse(recentChimeEncounter) then
+            encounter = recentChimeEncounter
+        elseif plate and CanReuse(chimeEncounters[plate]) then
+            encounter = chimeEncounters[plate]
+        end
     end
 
-    local now = GetTime()
     if not encounter or now - encounter.lastSeen >= encounterGrace then
         for key, previous in pairs(chimeEncounters) do
             if now - previous.lastSeen >= encounterGrace then
@@ -378,16 +391,23 @@ local function UpdateGatheringChime(plate, kind, unit)
         encounter = { kind = kind }
     end
     encounter.lastSeen = now
-    chimeEncounters[plate] = encounter
+    if plate then
+        encounter.plate = plate
+        chimeEncounters[plate] = encounter
+    end
     if guid then
         encounter.guid = guid
         chimeEncounters[guid] = encounter
     end
+    recentChimeEncounter = encounter
 
     -- Combat delays the current cue. Nothing is queued for targets we lose.
     if not encounter.chimed and not InCombatLockdown() then
         encounter.chimed = true
-        C_Sound.PlaySoundWithOptions({ soundKitID = sound })
+        local volume = addon.GetAlertVolume()
+        if volume > 0 then
+            C_Sound.PlaySoundWithOptions({ soundKitID = sound, volumeOverride = volume / 100 })
+        end
     end
 end
 
@@ -410,27 +430,37 @@ function addon.RefreshGlow()
         return
     end
 
-    local corpse = IsCorpse(interactUnit) == true
+    local corpse = addon.HasProfession("skinning") and IsCorpse(interactUnit) == true
     UpdateCorpsePlate(corpse)
 
+    -- The unit cursor can identify a node before its world nameplate exists.
+    local gameObject = IsKnownTrue(UnitIsGameObject(interactUnit))
+    local kind = gameObject and GetUnitCursorKind(interactUnit) or nil
     local plate, unit = GetInteractPlate()
+    unit = unit or interactUnit
     if plate then
-        local kind = GetKind(plate, unit)
+        gameObject = gameObject or IsKnownTrue(UnitIsGameObject(unit))
+        kind = kind or GetKind(plate, unit)
         if corpse and kind ~= "skinning" and HasSkinnableTooltip(unit) then
             kind = "skinning"
         end
-        if (kind == "skinning" and corpse)
-            or ((kind == "herb" or kind == "ore") and IsKnownTrue(UnitIsGameObject(unit))) then
-            ShowGlow(plate, kind)
-            UpdateGlowRange(interactUnit)
-            UpdateGatheringChime(plate, kind, unit)
-            return
-        end
+    end
+    if not addon.HasProfession(kind) then
+        kind = nil
+    end
+    local gatheringObject = gameObject and (kind == "herb" or kind == "ore")
+    if gatheringObject then
+        UpdateGatheringChime(plate, kind, unit)
+    end
+    if plate and ((kind == "skinning" and corpse) or gatheringObject) then
+        ShowGlow(plate, kind)
+        UpdateGlowRange(interactUnit)
+        return
     end
 
     -- Use the selected corpse's own visible nameplate when soft targeting
     -- doesn't supply a gathering marker.
-    if IsCorpse("target") then
+    if addon.HasProfession("skinning") and IsCorpse("target") then
         local targetPlate = GetAccessiblePlate("target")
         if targetPlate and HasSkinnableTooltip("target") then
             ShowGlow(targetPlate, "skinning")
@@ -483,6 +513,7 @@ function addon.SetGlowEnabled(value)
     else
         events:SetScript("OnUpdate", nil)
         chimeEncounters = {}
+        recentChimeEncounter = nil
         ClearGlow()
     end
 end
@@ -500,6 +531,7 @@ events:SetScript("OnEvent", function(_, event)
     elseif event == "PLAYER_LEAVING_WORLD" then
         inWorld = false
         chimeEncounters = {}
+        recentChimeEncounter = nil
         ClearGlow()
         UpdateCorpsePlate(false)
     elseif event == "PLAYER_ENTERING_WORLD" then
@@ -513,7 +545,7 @@ events:SetScript("OnEvent", function(_, event)
     else
         ClearGlow()
         if enabled and inWorld then
-            UpdateCorpsePlate(IsCorpse(interactUnit) == true)
+            UpdateCorpsePlate(addon.HasProfession("skinning") and IsCorpse(interactUnit) == true)
         end
     end
 end)

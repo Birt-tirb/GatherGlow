@@ -2,6 +2,8 @@ local _, addon = ...
 
 local UPDATE_INTERVAL = 0.1
 local PIN_SIZE = 14
+local PIN_ALPHA = 0.5
+local PIN_TOOLTIP = "Known fishing spot—may be empty"
 local poolsByContinent
 local overlay, ticker
 local pins = {}
@@ -47,15 +49,73 @@ local function getPin(index)
     if not pin then
         pin = overlay:CreateTexture(nil, "OVERLAY")
         pin:SetSize(PIN_SIZE, PIN_SIZE)
+        pin:SetAlpha(PIN_ALPHA)
         pins[index] = pin
     end
     pin:SetTexture(addon.GetIconTexture("fishing"))
     return pin
 end
 
+local function hideTooltip()
+    if overlay then
+        local owned = GameTooltip:IsOwned(overlay)
+        if isReadable(owned) and owned then
+            GameTooltip:Hide()
+        end
+    end
+end
+
 local function hidePins(visible)
     for index = visible + 1, #pins do
         pins[index]:Hide()
+    end
+    if visible == 0 then
+        hideTooltip()
+    end
+end
+
+local function updateTooltip(visible)
+    -- Keep the pins click-through and leave native tracking tooltips in charge.
+    local foci = GetMouseFoci()
+    if not isReadable(foci) or type(foci) ~= "table"
+        or not isReadable(foci[1]) or foci[1] ~= Minimap then
+        hideTooltip()
+        return
+    end
+
+    local cursorX, cursorY = GetCursorPosition()
+    local centerX, centerY = overlay:GetCenter()
+    local scale = overlay:GetEffectiveScale()
+    if not isReadable(cursorX) or not isReadable(cursorY)
+        or not isReadable(centerX) or not isReadable(centerY) or not isReadable(scale)
+        or not cursorX or not cursorY or not centerX or not centerY or not scale or scale <= 0 then
+        hideTooltip()
+        return
+    end
+    local x, y = cursorX / scale - centerX, cursorY / scale - centerY
+    local halfSize = PIN_SIZE / 2
+    local hovered = false
+    for index = 1, visible do
+        local pin = pins[index]
+        if math.abs(x - pin.x) <= halfSize and math.abs(y - pin.y) <= halfSize then
+            hovered = true
+            break
+        end
+    end
+    if not hovered then
+        hideTooltip()
+        return
+    end
+
+    local shown = GameTooltip:IsShown()
+    local owned = GameTooltip:IsOwned(overlay)
+    if not isReadable(shown) or not isReadable(owned) or (shown and not owned) then
+        return
+    end
+    if not shown then
+        GameTooltip:SetOwner(overlay, "ANCHOR_LEFT")
+        GameTooltip:SetText(PIN_TOOLTIP)
+        GameTooltip:Show()
     end
 end
 
@@ -117,13 +177,17 @@ local function updatePins()
             or (not square and x * x + y * y <= radiusSquared) then
             visible = visible + 1
             local pin = getPin(visible)
+            pin.x, pin.y = x * scaleX, y * scaleY
             pin:ClearAllPoints()
-            pin:SetPoint("CENTER", overlay, "CENTER", x * scaleX, y * scaleY)
+            pin:SetPoint("CENTER", overlay, "CENTER", pin.x, pin.y)
             pin:Show()
         end
     end
 
     hidePins(visible)
+    if visible > 0 then
+        updateTooltip(visible)
+    end
 end
 
 function addon.SetFishingEnabled(enabled)
@@ -132,6 +196,8 @@ function addon.SetFishingEnabled(enabled)
             overlay = CreateFrame("Frame", nil, Minimap)
             overlay:SetAllPoints(Minimap)
             overlay:SetFrameLevel(Minimap:GetFrameLevel() + 1)
+            overlay:EnableMouse(false)
+            overlay:SetScript("OnHide", hideTooltip)
         end
         overlay:Show()
         updatePins()

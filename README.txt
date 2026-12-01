@@ -1,4 +1,4 @@
-GatherGlow 0.1.25 for World of Warcraft: Forever 1.60.1
+GatherGlow 0.1.27 for World of Warcraft: Forever 1.60.1
 
 Install
 1. Close WoW: Forever.
@@ -10,6 +10,15 @@ On or off
 Open Esc > Options > AddOns > GatherGlow and use Enable GatherGlow.
 It starts enabled and remembers your choice. Turn it off before uninstalling
 so it can restore any Interact Key settings it changed.
+Use Alert volume in the same panel to adjust both herb and ore sounds from
+0% to 100% in 5% steps. The default is 100%. At 0%, gathering alerts are muted
+while the markers keep working. The chosen volume is saved. Changing it does
+not play a preview or repeat the current node's alert; listen at the next node.
+It affects GatherGlow's alerts without changing the game's audio settings.
+Markers and sounds only appear for professions this character has learned:
+Herbalism for herbs, Mining for ore, Skinning for corpses, and Fishing for saved
+fishing pins. The filter updates when you learn or unlearn a profession.
+Nodes remain visible if your profession rank is too low to gather them.
 Use the four icon dropdowns in the same panel to pick built-in icons for herbs,
 ore, skinning, and fishing pins. Each has the original artwork, a profession icon,
 and a resource icon. Choices are saved and update the displayed icons as you
@@ -24,15 +33,20 @@ Your selected skinnable corpse is a fallback when its nameplate is available.
 GatherGlow uses WoW's widest Interact Key angle, so the marker can appear on
 targets off to the side. It requests a 60-yard range, and WoW determines
 which nearby target is actually available.
-GatherGlow temporarily requests an Interact Key nameplate for a dead creature.
+On characters with Skinning, GatherGlow temporarily requests an Interact Key
+nameplate for a dead creature.
 It restores the previous setting when you move away. Changes wait until combat
 ends when necessary.
-For the amber hide, enable Enemy Unit Nameplate under Esc > Options >
+For the amber hide, learn Skinning and enable Enemy Unit Nameplate under Esc > Options >
 Gameplay > Nameplates so WoW can provide a corpse nameplate.
-GatherGlow's options show a setup warning while GatherGlow is enabled and enemy
-nameplates are off. It clears when enemy nameplates are enabled.
+Characters with Skinning see a setup warning while GatherGlow is enabled and
+enemy nameplates are off. It clears when enemy nameplates are enabled.
 
 Herbs chime and ore plays an anvil strike once per encounter.
+GatherGlow checks WoW's current gathering target without waiting for its
+nameplate. A readable herb or ore cursor can trigger the existing sound
+before a world marker is available. World markers still need a nameplate.
+Actual cursor availability and detection distance are controlled by WoW.
 The same node can chime again after it has been out of view for 25 seconds.
 During combat, the addon waits and only chimes if WoW still detects the node
 as the current gathering target after the fight. Skinning is silent.
@@ -41,6 +55,9 @@ The marker flashes once and holds steady when the target comes within Interact
 Key range. It resumes pulsing if you move out of reach.
 
 On the minimap
-Outlined blue fish mark 337 known fishing spots across 17 Azeroth zones, including
-fishable wreckage and debris. Check the water for an active pool when you get
-there. The included locations do not cover Forever's new zones.
+Faint blue fish mark 337 known fishing spots across 17 Azeroth zones, including
+fishable wreckage and debris. Hover a saved pin to see:
+Known fishing spot—may be empty
+These pins mark possible locations, not confirmed active pools. Check the water
+for an active pool when you get there. Native minimap tooltips take priority.
+The included locations do not cover Forever's new zones.
