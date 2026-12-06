@@ -4,6 +4,10 @@ GatherGlow highlights nearby gathering targets in **World of Warcraft: Forever 1
 
 The **Alert volume** slider in the same panel controls both herb and ore sounds from 0% to 100% in 5% steps. It defaults to 100% and remembers your choice. At 0%, alerts are muted while markers keep working. Changing the slider plays no preview and does not repeat a node's alert; the next eligible encounter uses the new volume. Game audio settings are unchanged, and skinning stays silent.
 
+Each icon dropdown also includes **None**. For herbs, ore, and skinning, this hides GatherGlow's entire marker, glow, and range flash. Herb and ore sounds continue to follow **Alert volume**; skinning stays silent. For fishing, **None** hides the saved minimap pins and their tooltips. Choose another icon to show the marker or pins again. The saved None choice only affects GatherGlow's visuals.
+
+The optional **Hide WoW interaction icons** checkbox in the same panel hides WoW's Interact Key icons as a group, including vendors, NPCs, furniture, corpse prompts, herbs and ore. It is **off by default** and leaves nameplates and minimap tracking alone. GatherGlow's own markers and sounds keep their existing settings. Your previous WoW setting is restored when you untick it or disable GatherGlow. Changes wait until combat ends. If an existing icon remains visible, move away and back so WoW refreshes the interaction target.
+
 Markers and sounds follow the professions this character has learned: herbs need Herbalism, ore needs Mining, corpses need Skinning, and saved fishing pins need Fishing. This updates when a profession is learned or unlearned. Having the profession is enough; markers are not filtered by the node's required skill level.
 
 - The default icons are a green leaf for herbs, an icy-blue crystal for ore, and an amber hide for corpses ready to skin. The marker pulses as you approach and flashes once when the target comes within Interact Key range.
@@ -13,7 +17,7 @@ Markers and sounds follow the professions this character has learned: herbs need
 
 GatherGlow follows the gathering target WoW selects for your Interact Key. On characters with Skinning, it temporarily requests an Interact Key nameplate for a dead creature and restores the previous setting when you move away. Changes wait until combat ends when necessary.
 
-For the amber hides to appear, learn Skinning and enable **Enemy Unit Nameplate** under **Esc > Options > Gameplay > Nameplates** so WoW can provide corpse nameplates. Characters with Skinning see a setup warning while GatherGlow is enabled and enemy nameplates are off.
+For the amber hides to appear, learn Skinning and enable **Enemy Unit Nameplate** under **Esc > Options > Gameplay > Nameplates** so WoW can provide corpse nameplates. Hover the **Skinning setup** note in GatherGlow's options for these instructions; the note is always available.
 
 ## Install
 
@@ -32,6 +36,25 @@ GatherGlow's original code, documentation, and artwork are available under the [
 The fishing locations are adapted from Wuild's GatherLite Forever database. See [the fishing data notice](PoolData-LICENSE.txt) for provenance and the accompanying license notice.
 
 ## Changelog
+
+### 0.1.30
+
+- Added an optional **Hide WoW interaction icons** checkbox, off by default, for WoW's NPC, vendor, furniture, corpse and gathering interaction icons.
+- Keeps GatherGlow's markers, None choices and gathering sounds under their existing controls.
+- Restores the previous WoW icon setting when the option or GatherGlow is turned off, and waits until combat ends before changing it when needed.
+- Works independently of learned professions and preserves the Options search fix.
+
+### 0.1.29
+
+- Added **None** to the herb, ore, skinning, and fishing icon dropdowns.
+- None hides GatherGlow's marker and glow, or its saved fishing pins, while herb and ore sounds continue to follow Alert volume. Skinning stays silent.
+- Choices apply immediately and are saved. The existing master toggle still controls the addon as a whole.
+- WoW's native interaction-icon setting is unchanged by this update.
+
+### 0.1.28
+
+- Fixed the GatherGlow blocked-action warning when typing in WoW's Options search bar.
+- Replaced the conditional skinning setup warning with an always-available Skinning setup note. Hover it for the Enemy Unit Nameplate instructions.
 
 ### 0.1.27
 

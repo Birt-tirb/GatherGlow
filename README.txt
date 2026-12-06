@@ -1,4 +1,4 @@
-GatherGlow 0.1.27 for World of Warcraft: Forever 1.60.1
+GatherGlow 0.1.30 for World of Warcraft: Forever 1.60.1
 
 Install
 1. Close WoW: Forever.
@@ -23,6 +23,21 @@ Use the four icon dropdowns in the same panel to pick built-in icons for herbs,
 ore, skinning, and fishing pins. Each has the original artwork, a profession icon,
 and a resource icon. Choices are saved and update the displayed icons as you
 change them.
+Each dropdown also has None. For herbs, ore, and skinning, None hides the whole
+GatherGlow marker and glow, including its range flash. Herb and ore sounds
+still follow Alert volume. Skinning stays silent. For fishing, None hides the
+saved minimap pins and their tooltips. Choose another icon to show it again.
+WoW's own icons are controlled by the game's settings; None only affects
+GatherGlow. The existing master toggle still controls the addon as a whole.
+
+WoW interaction icons
+Use Hide WoW interaction icons in the same options panel to hide the game's
+Interact Key icons as a group, including vendors, NPCs, furniture, corpse
+prompts, herbs and ore. It is off by default and does not hide nameplates or
+minimap tracking. GatherGlow's own markers and sounds keep their settings.
+Your previous WoW setting is restored when you untick this option or disable
+GatherGlow. Changes wait until combat ends. If an existing icon stays visible,
+move away and back so WoW refreshes the interaction target.
 
 In the world
 A glowing marker shows the nearby gathering target WoW picks for your Interact
@@ -39,8 +54,8 @@ It restores the previous setting when you move away. Changes wait until combat
 ends when necessary.
 For the amber hide, learn Skinning and enable Enemy Unit Nameplate under Esc > Options >
 Gameplay > Nameplates so WoW can provide a corpse nameplate.
-Characters with Skinning see a setup warning while GatherGlow is enabled and
-enemy nameplates are off. It clears when enemy nameplates are enabled.
+The Skinning setup note in GatherGlow's options always remains available.
+Hover it for the nameplate setup instructions.
 
 Herbs chime and ore plays an anvil strike once per encounter.
 GatherGlow checks WoW's current gathering target without waiting for its

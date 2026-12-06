@@ -120,7 +120,7 @@ local function updateTooltip(visible)
 end
 
 local function updatePins()
-    if not Minimap:IsVisible() or IsInInstance() then
+    if not addon.GetIconTexture("fishing") or not Minimap:IsVisible() or IsInInstance() then
         hidePins(0)
         return
     end
@@ -187,6 +187,12 @@ local function updatePins()
     hidePins(visible)
     if visible > 0 then
         updateTooltip(visible)
+    end
+end
+
+function addon.RefreshFishing()
+    if ticker then
+        updatePins()
     end
 end
 

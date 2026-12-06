@@ -412,9 +412,14 @@ local function UpdateGatheringChime(plate, kind, unit)
 end
 
 local function ShowGlow(plate, kind)
-    center:SetTexture(addon.GetIconTexture(kind))
+    local texture = addon.GetIconTexture(kind)
+    if not texture then
+        ClearGlow()
+        return false
+    end
+    center:SetTexture(texture)
     if plate == activePlate and kind == activeKind then
-        return
+        return true
     end
     activePlate, activeKind, activeInRange = plate, kind, nil
     local style = glowStyles[kind]
@@ -423,6 +428,7 @@ local function ShowGlow(plate, kind)
     glow:ClearAllPoints()
     glow:SetPoint("CENTER", plate, "BOTTOM", 0, style.offset)
     glow:Show()
+    return true
 end
 
 function addon.RefreshGlow()
@@ -453,8 +459,9 @@ function addon.RefreshGlow()
         UpdateGatheringChime(plate, kind, unit)
     end
     if plate and ((kind == "skinning" and corpse) or gatheringObject) then
-        ShowGlow(plate, kind)
-        UpdateGlowRange(interactUnit)
+        if ShowGlow(plate, kind) then
+            UpdateGlowRange(interactUnit)
+        end
         return
     end
 
@@ -463,8 +470,9 @@ function addon.RefreshGlow()
     if addon.HasProfession("skinning") and IsCorpse("target") then
         local targetPlate = GetAccessiblePlate("target")
         if targetPlate and HasSkinnableTooltip("target") then
-            ShowGlow(targetPlate, "skinning")
-            UpdateGlowRange("target")
+            if ShowGlow(targetPlate, "skinning") then
+                UpdateGlowRange("target")
+            end
             return
         end
     end

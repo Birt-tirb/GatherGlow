@@ -45,6 +45,7 @@ local function ApplyEnabled(enabled)
         or addon.HasProfession("skinning")
     addon.SetGlowEnabled(enabled and gathering)
     addon.SetFishingEnabled(enabled and addon.HasProfession("fishing"))
+    addon.SetBlizzardIconsHidden(enabled and addon.db.hideBlizzardIcons)
     addon.RefreshGlow()
     RefreshSettings()
 end
@@ -52,13 +53,6 @@ end
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:SetScript("OnEvent", function(self, event, argument)
-    if event == "CVAR_UPDATE" then
-        if argument:lower() == "nameplateshowenemies" then
-            RefreshSettings()
-        end
-        return
-    end
-
     if event == "PLAYER_LOGIN" then
         self:UnregisterEvent(event)
         loggedIn = true
@@ -86,6 +80,9 @@ events:SetScript("OnEvent", function(self, event, argument)
     if type(GatherGlowDB.enabled) ~= "boolean" then
         GatherGlowDB.enabled = true
     end
+    if type(GatherGlowDB.hideBlizzardIcons) ~= "boolean" then
+        GatherGlowDB.hideBlizzardIcons = false
+    end
     addon.db = GatherGlowDB
     addon.db.alertVolume = addon.GetAlertVolume()
     RefreshProfessions()
@@ -106,6 +103,18 @@ events:SetScript("OnEvent", function(self, event, argument)
     end)
     local enableInitializer = Settings.CreateCheckbox(category, setting,
         "Show markers and sounds for learned professions. Fishing pins need Fishing; skinning needs Enemy Unit Nameplate enabled.")
+    local nativeIconSetting = Settings.RegisterAddOnSetting(
+        category, "GATHERGLOW_HIDE_BLIZZARD_ICONS", "hideBlizzardIcons", addon.db,
+        Settings.VarType.Boolean, "Hide WoW interaction icons", false
+    )
+    nativeIconSetting:SetValueChangedCallback(function(_, hide)
+        addon.SetBlizzardIconsHidden(addon.db.enabled and hide)
+    end)
+    local nativeIconInitializer = Settings.CreateCheckbox(category, nativeIconSetting,
+        "Hide WoW's Interact Key icons for NPCs, vendors, furniture, corpses, herbs and ore while GatherGlow is enabled. GatherGlow's markers and sounds are unaffected. Your previous WoW setting is restored when this option or GatherGlow is turned off. Changes wait until combat ends. Move away and back if an existing icon remains visible.")
+    nativeIconInitializer:SetParentInitializer(enableInitializer, function()
+        return addon.db.enabled
+    end)
     local volumeSetting = Settings.RegisterAddOnSetting(
         category, "GATHERGLOW_ALERT_VOLUME", "alertVolume", addon.db,
         Settings.VarType.Number, "Alert volume", defaultAlertVolume
@@ -126,11 +135,16 @@ events:SetScript("OnEvent", function(self, event, argument)
         )
         iconSetting:SetValueChangedCallback(function()
             addon.RefreshGlow()
+            addon.RefreshFishing()
         end)
         local function GetOptions()
             local options = Settings.CreateControlTextContainer()
             for _, option in ipairs(definition.options) do
-                options:Add(option.id, "|T" .. option.texture .. ":16:16|t " .. option.label)
+                local label = option.label
+                if option.texture then
+                    label = "|T" .. option.texture .. ":16:16|t " .. label
+                end
+                options:Add(option.id, label)
             end
             return options:GetData()
         end
@@ -139,18 +153,15 @@ events:SetScript("OnEvent", function(self, event, argument)
             return addon.db.enabled
         end)
     end
-    local warning = CreateSettingsListSectionHeaderInitializer(
-        "|cffffd100Skinning markers need Enemy Unit Nameplate|r",
-        "Enable Enemy Unit Nameplate under Esc > Options > Gameplay > Nameplates so WoW can show corpse markers."
+    -- Blizzard's global Options search calls section-header visibility directly.
+    -- Keep this note static so searching never enters an addon-owned predicate.
+    local skinningHelp = CreateSettingsListSectionHeaderInitializer(
+        "Skinning setup",
+        "For characters with Skinning, enable Enemy Unit Nameplate under Esc > Options > Gameplay > Nameplates so WoW can show corpse markers."
     )
-    warning:AddShownPredicate(function()
-        return addon.db.enabled and addon.HasProfession("skinning")
-            and C_CVar.GetCVarBool("nameplateShowEnemies") == false
-    end)
-    layout:AddInitializer(warning)
+    layout:AddInitializer(skinningHelp)
     Settings.RegisterAddOnCategory(category)
 
-    self:RegisterEvent("CVAR_UPDATE")
     self:RegisterEvent("PLAYER_LOGIN")
     self:RegisterEvent("PLAYER_ENTERING_WORLD")
     self:RegisterEvent("SKILL_LINES_CHANGED")
