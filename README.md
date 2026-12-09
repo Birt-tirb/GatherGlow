@@ -4,6 +4,8 @@ GatherGlow highlights nearby gathering targets in **World of Warcraft: Forever 1
 
 The **Alert volume** slider in the same panel controls both herb and ore sounds from 0% to 100% in 5% steps. It defaults to 100% and remembers your choice. At 0%, alerts are muted while markers keep working. Changing the slider plays no preview and does not repeat a node's alert; the next eligible encounter uses the new volume. Game audio settings are unchanged, and skinning stays silent.
 
+The **Marker size** slider changes herb, ore and skinning markers from **75% to 175%** in 5% steps, with **100%** as the default. The icon, glow and range flash resize together, apply immediately and remember your choice. Fishing pins keep their usual size. The existing Enable GatherGlow switch controls the markers at every size.
+
 Each icon dropdown also includes **None**. For herbs, ore, and skinning, this hides GatherGlow's entire marker, glow, and range flash. Herb and ore sounds continue to follow **Alert volume**; skinning stays silent. For fishing, **None** hides the saved minimap pins and their tooltips. Choose another icon to show the marker or pins again. The saved None choice only affects GatherGlow's visuals.
 
 The optional **Hide WoW interaction icons** checkbox in the same panel hides WoW's Interact Key icons as a group, including vendors, NPCs, furniture, corpse prompts, herbs and ore. It is **off by default** and leaves nameplates and minimap tracking alone. GatherGlow's own markers and sounds keep their existing settings. Your previous WoW setting is restored when you untick it or disable GatherGlow. Changes wait until combat ends. If an existing icon remains visible, move away and back so WoW refreshes the interaction target.
@@ -36,6 +38,13 @@ GatherGlow's original code, documentation, and artwork are available under the [
 The fishing locations are adapted from Wuild's GatherLite Forever database. See [the fishing data notice](PoolData-LICENSE.txt) for provenance and the accompanying license notice.
 
 ## Changelog
+
+### 0.1.31
+
+- Added a saved **Marker size** slider from 75% to 175%, defaulting to 100%, under **Esc > Options > AddOns > GatherGlow**.
+- Scales herb, ore and skinning icons, their glows and range flashes together. Changes apply immediately and follow the existing master toggle.
+- Fixed restoring an older WoW preference over a manual change made while GatherGlow was running, including changing a setting away and back.
+- Keeps the existing fishing pin size, profession filters and gathering sound behavior. Skinning stays silent.
 
 ### 0.1.30
 

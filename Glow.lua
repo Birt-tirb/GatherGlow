@@ -44,6 +44,10 @@ local requiredValues = {
 }
 local minimumSettings = { [rangeSetting] = true, [objectRangeSetting] = true, [arcSetting] = true }
 local legacyApplied = { [arcSetting] = 1, [rangeSetting] = 30 }
+local settingNames = {}
+for name in pairs(requiredValues) do
+    settingNames[name:lower()] = name
+end
 
 local events = CreateFrame("Frame")
 local cursor = events:CreateTexture()
@@ -92,6 +96,9 @@ local inWorld = true
 local activePlate, activeKind, activeInRange
 local sessionSettings = {}
 local corpsePlateWanted
+local writingSettings = {}
+local deferredWrites = {}
+local manualSettings = {}
 
 local function SavedSettings()
     if not addon.db then
@@ -101,6 +108,83 @@ local function SavedSettings()
         addon.db.glowCVars = {}
     end
     return addon.db.glowCVars
+end
+
+local function SettingNumber(value)
+    if issecretvalue(value) or (type(value) ~= "string" and type(value) ~= "number") then
+        return
+    end
+    local number = tonumber(value)
+    if number and number == number and number ~= math.huge and number ~= -math.huge then
+        return number
+    end
+end
+
+local function WriteSetting(name, value, previous)
+    local change = { requested = SettingNumber(value) }
+    writingSettings[name] = change
+    local success = C_CVar.SetCVar(name, value)
+    writingSettings[name] = nil
+    local applied = C_CVar.GetCVar(name)
+    local appliedNumber = SettingNumber(applied)
+    if not appliedNumber and change.notifiedValue then
+        applied, appliedNumber = tostring(change.notifiedValue), change.notifiedValue
+    end
+    if not change.notified and success ~= false
+        and (not appliedNumber or appliedNumber ~= SettingNumber(previous)) then
+        -- CVAR_UPDATE is synchronous in WoW, but remember accepted values for
+        -- clients that deliver our acknowledgement after a later toggle.
+        change.applied = appliedNumber
+        local pending = deferredWrites[name] or {}
+        pending[#pending + 1] = change
+        if #pending > 32 then table.remove(pending, 1) end
+        deferredWrites[name] = pending
+    end
+    return applied, success
+end
+
+local function ObserveSetting(name, value)
+    if enabled == nil or issecretvalue(name) or type(name) ~= "string" then
+        return
+    end
+    name = settingNames[name:lower()]
+    if not name then
+        return
+    end
+    local writing = writingSettings[name]
+    if writing then
+        writing.notified = true
+        writing.notifiedValue = SettingNumber(value)
+        return
+    end
+    local currentNumber = SettingNumber(C_CVar.GetCVar(name))
+    -- The payload preserves an intervening manual edit even when the user has
+    -- already changed back before a delayed notification is delivered.
+    local number = SettingNumber(value) or currentNumber
+    if not number then
+        return
+    end
+    local settings = SavedSettings()
+    local saved = settings[name]
+    local pending = deferredWrites[name]
+    if pending then
+        for index, change in ipairs(pending) do
+            if number == change.requested or number == change.applied then
+                table.remove(pending, index)
+                local ownedValue = type(saved) == "table" and SettingNumber(saved.applied)
+                    or type(saved) == "string" and (legacyApplied[name] or SettingNumber(requiredValues[name]))
+                if not enabled or not ownedValue or not currentNumber or currentNumber == ownedValue then
+                    return
+                end
+                -- A stale own acknowledgement cannot conceal a newer manual
+                -- value that the client now exposes instead of our override.
+                break
+            end
+        end
+    end
+    settings[name] = nil
+    deferredWrites[name] = nil
+    manualSettings[name] = true
 end
 
 local function OriginalSetting(name, saved, current)
@@ -115,9 +199,12 @@ local function OriginalSetting(name, saved, current)
 end
 
 local function ApplySetting(name)
+    if manualSettings[name] then
+        return
+    end
     local desired = requiredValues[name]
     local current = C_CVar.GetCVar(name)
-    local currentNumber = tonumber(current)
+    local currentNumber = SettingNumber(current)
     local desiredNumber = tonumber(desired)
     if not currentNumber or currentNumber == desiredNumber then
         return
@@ -130,13 +217,12 @@ local function ApplySetting(name)
     local original = OriginalSetting(name, saved, currentNumber)
     local change = { original = original or current, applied = desiredNumber }
     settings[name] = change
-    C_CVar.SetCVar(name, desired)
-    local applied = C_CVar.GetCVar(name)
-    local appliedNumber = tonumber(applied)
+    local applied, success = WriteSetting(name, desired, current)
+    local appliedNumber = SettingNumber(applied)
     if appliedNumber and appliedNumber ~= currentNumber then
         -- The client may clamp the request. Restore against what it actually accepted.
         change.applied = appliedNumber
-    else
+    elseif appliedNumber or success == false then
         settings[name] = original and appliedNumber == currentNumber and saved or nil
     end
 end
@@ -146,12 +232,12 @@ local function RestoreSetting(name)
     local saved = settings[name]
     settings[name] = nil
     local current = C_CVar.GetCVar(name)
-    local currentNumber = tonumber(current)
+    local currentNumber = SettingNumber(current)
     local original = OriginalSetting(name, saved, currentNumber)
     if original then
-        C_CVar.SetCVar(name, original)
-        local restored = C_CVar.GetCVar(name)
-        if tonumber(restored) == currentNumber then
+        local restored = WriteSetting(name, original, current)
+        local restoredNumber = SettingNumber(restored)
+        if not restoredNumber or restoredNumber == currentNumber then
             settings[name] = saved
         end
     end
@@ -417,6 +503,9 @@ local function ShowGlow(plate, kind)
         ClearGlow()
         return false
     end
+    -- Scale the common parent so the icon, halo and in-range flash stay matched.
+    -- Refresh this before the same-target fast path for immediate slider updates.
+    glow:SetScale(addon.GetMarkerScale())
     center:SetTexture(texture)
     if plate == activePlate and kind == activeKind then
         return true
@@ -506,6 +595,9 @@ function addon.SetGlowEnabled(value)
         return
     end
     enabled = value
+    if enabled then
+        manualSettings = {}
+    end
     Configure()
 
     if enabled then
@@ -531,8 +623,11 @@ events:RegisterEvent("PLAYER_LEAVING_WORLD")
 events:RegisterEvent("PLAYER_SOFT_INTERACT_CHANGED")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("PLAYER_LOGOUT")
-events:SetScript("OnEvent", function(_, event)
-    if event == "PLAYER_LOGOUT" then
+events:RegisterEvent("CVAR_UPDATE")
+events:SetScript("OnEvent", function(_, event, name, value)
+    if event == "CVAR_UPDATE" then
+        ObserveSetting(name, value)
+    elseif event == "PLAYER_LOGOUT" then
         if enabled ~= nil and not InCombatLockdown() then
             RestoreSettings()
         end

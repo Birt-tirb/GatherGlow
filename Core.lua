@@ -5,6 +5,7 @@ local loggedIn = false
 local professionSkills = { herb = 182, ore = 186, skinning = 393, fishing = 356 }
 local learnedProfessions = {}
 local defaultAlertVolume = 100
+local defaultMarkerSize = 100
 
 function addon.GetAlertVolume()
     local volume = addon.db and addon.db.alertVolume
@@ -13,6 +14,19 @@ function addon.GetAlertVolume()
         return defaultAlertVolume
     end
     return math.floor(math.max(0, math.min(100, volume)) + 0.5)
+end
+
+local function GetMarkerSize()
+    local size = addon.db and addon.db.markerSize
+    if issecretvalue(size) or type(size) ~= "number" or size ~= size
+        or size == math.huge or size == -math.huge then
+        return defaultMarkerSize
+    end
+    return math.floor(math.max(75, math.min(175, size)) + 0.5)
+end
+
+function addon.GetMarkerScale()
+    return GetMarkerSize() / 100
 end
 
 local function RefreshProfessions()
@@ -85,6 +99,7 @@ events:SetScript("OnEvent", function(self, event, argument)
     end
     addon.db = GatherGlowDB
     addon.db.alertVolume = addon.GetAlertVolume()
+    addon.db.markerSize = GetMarkerSize()
     RefreshProfessions()
     for _, definition in ipairs(addon.IconSettings) do
         if not definition.byID[addon.db[definition.key]] then
@@ -126,6 +141,22 @@ events:SetScript("OnEvent", function(self, event, argument)
     local volumeInitializer = Settings.CreateSlider(category, volumeSetting, volumeOptions,
         "Volume of herb and ore alerts. Set to 0% to mute alerts while keeping the markers. Skinning stays silent.")
     volumeInitializer:SetParentInitializer(enableInitializer, function()
+        return addon.db.enabled
+    end)
+    local sizeSetting = Settings.RegisterAddOnSetting(
+        category, "GATHERGLOW_MARKER_SIZE", "markerSize", addon.db,
+        Settings.VarType.Number, "Marker size", defaultMarkerSize
+    )
+    sizeSetting:SetValueChangedCallback(function()
+        addon.RefreshGlow()
+    end)
+    local sizeOptions = Settings.CreateSliderOptions(75, 175, 5)
+    sizeOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
+        return string.format("%d%%", value)
+    end)
+    local sizeInitializer = Settings.CreateSlider(category, sizeSetting, sizeOptions,
+        "Size of herb, ore and skinning markers, including their glow and range flash. Fishing pins keep their usual size.")
+    sizeInitializer:SetParentInitializer(enableInitializer, function()
         return addon.db.enabled
     end)
     for _, definition in ipairs(addon.IconSettings) do

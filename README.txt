@@ -1,4 +1,4 @@
-GatherGlow 0.1.30 for World of Warcraft: Forever 1.60.1
+GatherGlow 0.1.31 for World of Warcraft: Forever 1.60.1
 
 Install
 1. Close WoW: Forever.
@@ -15,6 +15,10 @@ Use Alert volume in the same panel to adjust both herb and ore sounds from
 while the markers keep working. The chosen volume is saved. Changing it does
 not play a preview or repeat the current node's alert; listen at the next node.
 It affects GatherGlow's alerts without changing the game's audio settings.
+Use Marker size in the same panel to resize herb, ore and skinning markers
+from 75% to 175% in 5% steps. The default is 100%. Icons, glows and range flashes
+resize together, apply immediately and remember your choice. Fishing pins keep
+their usual size. The existing Enable GatherGlow switch controls all sizes.
 Markers and sounds only appear for professions this character has learned:
 Herbalism for herbs, Mining for ore, Skinning for corpses, and Fishing for saved
 fishing pins. The filter updates when you learn or unlearn a profession.
@@ -76,3 +80,9 @@ Known fishing spot—may be empty
 These pins mark possible locations, not confirmed active pools. Check the water
 for an active pool when you get there. Native minimap tooltips take priority.
 The included locations do not cover Forever's new zones.
+
+Changes in 0.1.31
+- Added the saved Marker size slider for world gathering markers and effects.
+- Fixed restoring an older WoW preference over a manual setting change made
+  while GatherGlow was running, including changing a setting away and back.
+- Keeps the same master toggle and sound behavior. Skinning stays silent.
