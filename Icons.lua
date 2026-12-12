@@ -5,7 +5,7 @@ local textureDirectory = "Interface\\AddOns\\" .. addonName .. "\\"
 addon.IconSettings = {
     {
         kind = "herb", key = "herbIcon", label = "Herb icon",
-        tooltip = "Choose the icon used for herb markers. None hides GatherGlow's marker and glow; herb sounds still use Alert volume.",
+        tooltip = "Choose the icon used for herb markers and saved minimap pins. None hides GatherGlow's herb visuals; herb sounds still use Alert volume.",
         options = {
             { id = "default", label = "GatherGlow leaf", texture = textureDirectory .. "HerbLeaf.tga" },
             { id = "profession", label = "Herbalism", texture = 136246 },
@@ -15,7 +15,7 @@ addon.IconSettings = {
     },
     {
         kind = "ore", key = "oreIcon", label = "Ore icon",
-        tooltip = "Choose the icon used for mining markers. None hides GatherGlow's marker and glow; ore sounds still use Alert volume.",
+        tooltip = "Choose the icon used for mining markers and saved minimap pins. None hides GatherGlow's ore visuals; ore sounds still use Alert volume.",
         options = {
             { id = "default", label = "GatherGlow crystal", texture = textureDirectory .. "OreCrystal.tga" },
             { id = "profession", label = "Mining", texture = 136248 },

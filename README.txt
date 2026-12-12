@@ -1,4 +1,4 @@
-GatherGlow 0.1.31 for World of Warcraft: Forever 1.60.1
+GatherGlow 0.1.32 for World of Warcraft: Forever 1.60.1
 
 Install
 1. Close WoW: Forever.
@@ -17,7 +17,7 @@ not play a preview or repeat the current node's alert; listen at the next node.
 It affects GatherGlow's alerts without changing the game's audio settings.
 Use Marker size in the same panel to resize herb, ore and skinning markers
 from 75% to 175% in 5% steps. The default is 100%. Icons, glows and range flashes
-resize together, apply immediately and remember your choice. Fishing pins keep
+resize together, apply immediately and remember your choice. Minimap pins keep
 their usual size. The existing Enable GatherGlow switch controls all sizes.
 Markers and sounds only appear for professions this character has learned:
 Herbalism for herbs, Mining for ore, Skinning for corpses, and Fishing for saved
@@ -31,6 +31,7 @@ Each dropdown also has None. For herbs, ore, and skinning, None hides the whole
 GatherGlow marker and glow, including its range flash. Herb and ore sounds
 still follow Alert volume. Skinning stays silent. For fishing, None hides the
 saved minimap pins and their tooltips. Choose another icon to show it again.
+For herbs and ore, None also hides that gathering type's saved minimap pins.
 WoW's own icons are controlled by the game's settings; None only affects
 GatherGlow. The existing master toggle still controls the addon as a whole.
 
@@ -74,12 +75,42 @@ The marker flashes once and holds steady when the target comes within Interact
 Key range. It resumes pulsing if you move out of reach.
 
 On the minimap
+Herb and ore spots are learned after successful gathering with loot confirmation.
+Faint pins use your selected herb and ore icons and show:
+Known herb spot—may be empty
+Known ore spot—may be empty
+They mark approximate gathering locations for future visits, not confirmed
+active nodes. Nearby repeat gathers merge. Saved spots are shared by characters
+on this account, and each type requires the corresponding learned profession.
+Skinning locations are not recorded.
+
+Show minimap pins under Esc > Options > AddOns > GatherGlow is a separate saved
+checkbox for all herb, ore and fishing pins. It starts on. Turn it off to hide
+the pins while keeping world markers and sounds. New herb and ore spots still
+save while GatherGlow is enabled. The master toggle stops recording and hides
+the pins without deleting saved spots. Marker size changes world markers only.
+
 Faint blue fish mark 337 known fishing spots across 17 Azeroth zones, including
 fishable wreckage and debris. Hover a saved pin to see:
 Known fishing spot—may be empty
 These pins mark possible locations, not confirmed active pools. Check the water
 for an active pool when you get there. Native minimap tooltips take priority.
 The included locations do not cover Forever's new zones.
+
+Using saved gathering spots
+1. Fully restart WoW after installing; this build adds a new addon file.
+2. Gather and loot a herb or ore node with GatherGlow enabled.
+3. Move away and check its faint minimap pin. It marks a known spot that may
+   be empty, not an active spawn.
+4. Turn Show minimap pins off to hide all GatherGlow pins, then back on.
+   World markers and sounds keep working while pins are off.
+5. Reload or log back in and check that the learned spot is remembered.
+
+Changes in 0.1.32
+- Added learned herb and ore spots with faint minimap pins and clear tooltips.
+- Added the separate Show minimap pins checkbox; hiding pins keeps recording on
+  while the master toggle remains enabled.
+- Keeps the existing alerts and world markers. Skinning stays silent.
 
 Changes in 0.1.31
 - Added the saved Marker size slider for world gathering markers and effects.

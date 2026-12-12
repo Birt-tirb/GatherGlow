@@ -3,10 +3,15 @@ local _, addon = ...
 local UPDATE_INTERVAL = 0.1
 local PIN_SIZE = 14
 local PIN_ALPHA = 0.5
-local PIN_TOOLTIP = "Known fishing spot—may be empty"
+local PIN_TOOLTIPS = {
+    fishing = "Known fishing spot—may be empty",
+    herb = "Known herb spot—may be empty",
+    ore = "Known ore spot—may be empty",
+}
 local poolsByContinent
 local overlay, ticker
 local pins = {}
+local tooltipKind
 
 local function isReadable(value)
     return not issecretvalue or not issecretvalue(value)
@@ -44,7 +49,7 @@ local function indexPools()
     end
 end
 
-local function getPin(index)
+local function getPin(index, kind, texture)
     local pin = pins[index]
     if not pin then
         pin = overlay:CreateTexture(nil, "OVERLAY")
@@ -52,11 +57,13 @@ local function getPin(index)
         pin:SetAlpha(PIN_ALPHA)
         pins[index] = pin
     end
-    pin:SetTexture(addon.GetIconTexture("fishing"))
+    pin.kind = kind
+    pin:SetTexture(texture)
     return pin
 end
 
 local function hideTooltip()
+    tooltipKind = nil
     if overlay then
         local owned = GameTooltip:IsOwned(overlay)
         if isReadable(owned) and owned then
@@ -94,15 +101,15 @@ local function updateTooltip(visible)
     end
     local x, y = cursorX / scale - centerX, cursorY / scale - centerY
     local halfSize = PIN_SIZE / 2
-    local hovered = false
+    local hoveredKind
     for index = 1, visible do
         local pin = pins[index]
         if math.abs(x - pin.x) <= halfSize and math.abs(y - pin.y) <= halfSize then
-            hovered = true
+            hoveredKind = pin.kind
             break
         end
     end
-    if not hovered then
+    if not hoveredKind then
         hideTooltip()
         return
     end
@@ -114,13 +121,22 @@ local function updateTooltip(visible)
     end
     if not shown then
         GameTooltip:SetOwner(overlay, "ANCHOR_LEFT")
-        GameTooltip:SetText(PIN_TOOLTIP)
+    end
+    if not shown or tooltipKind ~= hoveredKind then
+        tooltipKind = hoveredKind
+        GameTooltip:SetText(PIN_TOOLTIPS[hoveredKind])
         GameTooltip:Show()
     end
 end
 
 local function updatePins()
-    if not addon.GetIconTexture("fishing") or not Minimap:IsVisible() or IsInInstance() then
+    local textures = {}
+    for kind in pairs(PIN_TOOLTIPS) do
+        if addon.HasProfession(kind) then
+            textures[kind] = addon.GetIconTexture(kind)
+        end
+    end
+    if not next(textures) or not Minimap:IsVisible() or IsInInstance() then
         hidePins(0)
         return
     end
@@ -141,14 +157,8 @@ local function updatePins()
         return
     end
 
-    if not poolsByContinent then
+    if textures.fishing and not poolsByContinent then
         indexPools()
-    end
-
-    local pools = poolsByContinent[continent]
-    if not pools then
-        hidePins(0)
-        return
     end
 
     local facing = 0
@@ -168,20 +178,33 @@ local function updatePins()
     local square = GetMinimapShape and GetMinimapShape() == "SQUARE"
     local visible = 0
 
-    for _, pool in ipairs(pools) do
-        -- World coordinates increase north and west. Screen offsets increase east and north.
-        local east, north = playerWest - pool.west, pool.north - playerNorth
-        local x = east * cosine + north * sine
-        local y = north * cosine - east * sine
-        if (square and math.abs(x) <= insetRadius and math.abs(y) <= insetRadius)
-            or (not square and x * x + y * y <= radiusSquared) then
-            visible = visible + 1
-            local pin = getPin(visible)
-            pin.x, pin.y = x * scaleX, y * scaleY
-            pin:ClearAllPoints()
-            pin:SetPoint("CENTER", overlay, "CENTER", pin.x, pin.y)
-            pin:Show()
+    local function drawSpots(spots, defaultKind)
+        for _, spot in ipairs(spots) do
+            local kind = defaultKind or spot.kind
+            local texture = isReadable(kind) and textures[kind]
+            if texture and isReadable(spot.north) and isReadable(spot.west)
+                and type(spot.north) == "number" and type(spot.west) == "number" then
+                -- World coordinates increase north and west; screen offsets east and north.
+                local east, north = playerWest - spot.west, spot.north - playerNorth
+                local x = east * cosine + north * sine
+                local y = north * cosine - east * sine
+                if (square and math.abs(x) <= insetRadius and math.abs(y) <= insetRadius)
+                    or (not square and x * x + y * y <= radiusSquared) then
+                    visible = visible + 1
+                    local pin = getPin(visible, kind, texture)
+                    pin.x, pin.y = x * scaleX, y * scaleY
+                    pin:ClearAllPoints()
+                    pin:SetPoint("CENTER", overlay, "CENTER", pin.x, pin.y)
+                    pin:Show()
+                end
+            end
         end
+    end
+    if textures.fishing then
+        drawSpots(poolsByContinent[continent] or {}, "fishing")
+    end
+    if textures.herb or textures.ore then
+        drawSpots(addon.GetGatherSpots(continent))
     end
 
     hidePins(visible)

@@ -53,12 +53,20 @@ local function RefreshSettings()
     end
 end
 
+local function ApplyMinimap(enabled)
+    local hasPins = addon.HasProfession("herb") or addon.HasProfession("ore")
+        or addon.HasProfession("fishing")
+    addon.SetFishingEnabled(enabled and addon.db.showMinimapPins and hasPins)
+    addon.RefreshFishing()
+end
+
 local function ApplyEnabled(enabled)
     RefreshProfessions()
     local gathering = addon.HasProfession("herb") or addon.HasProfession("ore")
         or addon.HasProfession("skinning")
     addon.SetGlowEnabled(enabled and gathering)
-    addon.SetFishingEnabled(enabled and addon.HasProfession("fishing"))
+    addon.SetSpotRecordingEnabled(enabled and (addon.HasProfession("herb") or addon.HasProfession("ore")))
+    ApplyMinimap(enabled)
     addon.SetBlizzardIconsHidden(enabled and addon.db.hideBlizzardIcons)
     addon.RefreshGlow()
     RefreshSettings()
@@ -97,6 +105,9 @@ events:SetScript("OnEvent", function(self, event, argument)
     if type(GatherGlowDB.hideBlizzardIcons) ~= "boolean" then
         GatherGlowDB.hideBlizzardIcons = false
     end
+    if type(GatherGlowDB.showMinimapPins) ~= "boolean" then
+        GatherGlowDB.showMinimapPins = true
+    end
     addon.db = GatherGlowDB
     addon.db.alertVolume = addon.GetAlertVolume()
     addon.db.markerSize = GetMarkerSize()
@@ -118,6 +129,18 @@ events:SetScript("OnEvent", function(self, event, argument)
     end)
     local enableInitializer = Settings.CreateCheckbox(category, setting,
         "Show markers and sounds for learned professions. Fishing pins need Fishing; skinning needs Enemy Unit Nameplate enabled.")
+    local minimapSetting = Settings.RegisterAddOnSetting(
+        category, "GATHERGLOW_MINIMAP_PINS", "showMinimapPins", addon.db,
+        Settings.VarType.Boolean, "Show minimap pins", true
+    )
+    minimapSetting:SetValueChangedCallback(function()
+        ApplyMinimap(addon.db.enabled)
+    end)
+    local minimapInitializer = Settings.CreateCheckbox(category, minimapSetting,
+        "Show known herb, ore and fishing spots for your learned professions. Spots may be empty. Turning pins off still lets GatherGlow save new herb and ore spots while it is enabled.")
+    minimapInitializer:SetParentInitializer(enableInitializer, function()
+        return addon.db.enabled
+    end)
     local nativeIconSetting = Settings.RegisterAddOnSetting(
         category, "GATHERGLOW_HIDE_BLIZZARD_ICONS", "hideBlizzardIcons", addon.db,
         Settings.VarType.Boolean, "Hide WoW interaction icons", false

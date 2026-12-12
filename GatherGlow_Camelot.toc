@@ -1,12 +1,13 @@
 ## Interface: 16001
 ## Title: GatherGlow
-## Notes: Gathering glows, herb and ore chimes, and fishing pool pins for WoW: Forever.
-## Version: 0.1.31
+## Notes: Gathering glows, herb and ore chimes, and known gathering spot pins for WoW: Forever.
+## Version: 0.1.32
 ## SavedVariables: GatherGlowDB
 
 PoolData.lua
 Icons.lua
 Glow.lua
+Spots.lua
 Fishing.lua
 NativeIcons.lua
 Core.lua

@@ -1,12 +1,20 @@
 # GatherGlow
 
-GatherGlow highlights nearby gathering targets in **World of Warcraft: Forever 1.60.1**. One switch in **Esc > Options > AddOns > GatherGlow** controls the markers, sounds, and fishing pins. Four dropdowns let you pick built-in icons for herbs, ore, skinning, and fishing pins. Choices are saved and update the displayed icons as you change them.
+GatherGlow highlights nearby gathering targets in **World of Warcraft: Forever 1.60.1**. One master switch in **Esc > Options > AddOns > GatherGlow** controls the markers, sounds, spot recording and minimap pins. The separate **Show minimap pins** checkbox lets you hide pins while keeping the other features on. Four dropdowns let you pick built-in icons for herbs, ore, skinning, and fishing pins. Choices are saved and update the displayed icons as you change them.
 
 The **Alert volume** slider in the same panel controls both herb and ore sounds from 0% to 100% in 5% steps. It defaults to 100% and remembers your choice. At 0%, alerts are muted while markers keep working. Changing the slider plays no preview and does not repeat a node's alert; the next eligible encounter uses the new volume. Game audio settings are unchanged, and skinning stays silent.
 
-The **Marker size** slider changes herb, ore and skinning markers from **75% to 175%** in 5% steps, with **100%** as the default. The icon, glow and range flash resize together, apply immediately and remember your choice. Fishing pins keep their usual size. The existing Enable GatherGlow switch controls the markers at every size.
+The **Marker size** slider changes herb, ore and skinning markers from **75% to 175%** in 5% steps, with **100%** as the default. The icon, glow and range flash resize together, apply immediately and remember your choice. Minimap pins keep their usual size. The existing Enable GatherGlow switch controls the markers at every size.
 
-Each icon dropdown also includes **None**. For herbs, ore, and skinning, this hides GatherGlow's entire marker, glow, and range flash. Herb and ore sounds continue to follow **Alert volume**; skinning stays silent. For fishing, **None** hides the saved minimap pins and their tooltips. Choose another icon to show the marker or pins again. The saved None choice only affects GatherGlow's visuals.
+Each icon dropdown also includes **None**. For herbs, ore, and skinning, this hides GatherGlow's entire marker, glow, and range flash. For herbs and ore, it also hides that type's saved minimap pins. Herb and ore sounds continue to follow **Alert volume**; skinning stays silent. For fishing, **None** hides the saved minimap pins and their tooltips. Choose another icon to show the marker or pins again. The saved None choice only affects GatherGlow's visuals.
+
+## Saved gathering spots
+
+GatherGlow automatically remembers herb and ore spots after you successfully gather and open their loot. Faint minimap pins use your chosen herb and ore icons and show **Known herb spot—may be empty** or **Known ore spot—may be empty** on hover. Nearby repeat gathers merge into one spot.
+
+Spots are learned from your gathers, using your location within gathering range; they are approximate possible locations rather than live spawn detection. They are saved for future visits and shared by characters on this account, with pins shown only for the current character's learned professions. Skinning is not recorded.
+
+The separate **Show minimap pins** checkbox under **Esc > Options > AddOns > GatherGlow** controls all GatherGlow minimap pins, including fishing. It starts on. Turn it off to hide the pins while keeping world markers and sounds; new herb and ore spots continue to be saved while GatherGlow is enabled. Turning **Enable GatherGlow** off stops recording and hides the pins without deleting your saved spots. The world **Marker size** slider does not resize minimap pins.
 
 The optional **Hide WoW interaction icons** checkbox in the same panel hides WoW's Interact Key icons as a group, including vendors, NPCs, furniture, corpse prompts, herbs and ore. It is **off by default** and leaves nameplates and minimap tracking alone. GatherGlow's own markers and sounds keep their existing settings. Your previous WoW setting is restored when you untick it or disable GatherGlow. Changes wait until combat ends. If an existing icon remains visible, move away and back so WoW refreshes the interaction target.
 
@@ -38,6 +46,13 @@ GatherGlow's original code, documentation, and artwork are available under the [
 The fishing locations are adapted from Wuild's GatherLite Forever database. See [the fishing data notice](PoolData-LICENSE.txt) for provenance and the accompanying license notice.
 
 ## Changelog
+
+### 0.1.32
+
+- Automatically learns herb and ore locations after successful gathers with loot confirmation, and saves them for later visits.
+- Shows faint herb and ore minimap pins using your selected icons, profession filters and clear "may be empty" tooltips.
+- Adds a saved **Show minimap pins** checkbox for herb, ore and fishing pins, separate from world markers and sounds. Hiding pins still allows new spots to be learned while the master toggle is on.
+- Keeps the existing gathering alerts, world marker size and silent skinning. Skinning locations are not recorded.
 
 ### 0.1.31
 
