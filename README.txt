@@ -1,4 +1,4 @@
-GatherGlow 0.1.32 for World of Warcraft: Forever 1.60.1
+GatherGlow 0.1.33 for World of Warcraft: Forever 1.60.1
 
 Install
 1. Close WoW: Forever.
@@ -31,7 +31,8 @@ Each dropdown also has None. For herbs, ore, and skinning, None hides the whole
 GatherGlow marker and glow, including its range flash. Herb and ore sounds
 still follow Alert volume. Skinning stays silent. For fishing, None hides the
 saved minimap pins and their tooltips. Choose another icon to show it again.
-For herbs and ore, None also hides that gathering type's saved minimap pins.
+For herbs and ore, None hides only the world marker. Their saved minimap pins
+use the default GatherGlow leaf or crystal and follow Show minimap pins.
 WoW's own icons are controlled by the game's settings; None only affects
 GatherGlow. The existing master toggle still controls the addon as a whole.
 
@@ -98,13 +99,21 @@ for an active pool when you get there. Native minimap tooltips take priority.
 The included locations do not cover Forever's new zones.
 
 Using saved gathering spots
-1. Fully restart WoW after installing; this build adds a new addon file.
+1. Reload WoW after updating from 0.1.32; restart WoW for a new installation.
 2. Gather and loot a herb or ore node with GatherGlow enabled.
 3. Move away and check its faint minimap pin. It marks a known spot that may
    be empty, not an active spawn.
 4. Turn Show minimap pins off to hide all GatherGlow pins, then back on.
    World markers and sounds keep working while pins are off.
 5. Reload or log back in and check that the learned spot is remembered.
+
+Changes in 0.1.33
+- Fixed None hiding saved herb and ore minimap pins. It now hides only their
+  world marker, glow and range flash.
+- Herb and ore pins follow Show minimap pins, using the default GatherGlow
+  leaf or crystal when None is selected. Other icon choices still apply to pins.
+- Preserves saved icon choices and learned spots. Sounds and fishing's None
+  option keep their existing behavior. Skinning stays silent.
 
 Changes in 0.1.32
 - Added learned herb and ore spots with faint minimap pins and clear tooltips.

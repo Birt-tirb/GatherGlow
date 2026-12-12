@@ -5,7 +5,7 @@ local textureDirectory = "Interface\\AddOns\\" .. addonName .. "\\"
 addon.IconSettings = {
     {
         kind = "herb", key = "herbIcon", label = "Herb icon",
-        tooltip = "Choose the icon used for herb markers and saved minimap pins. None hides GatherGlow's herb visuals; herb sounds still use Alert volume.",
+        tooltip = "Choose the icon used for herb markers and saved minimap pins. None hides only the world marker; minimap pins use the GatherGlow leaf and follow Show minimap pins. Herb sounds still use Alert volume.",
         options = {
             { id = "default", label = "GatherGlow leaf", texture = textureDirectory .. "HerbLeaf.tga" },
             { id = "profession", label = "Herbalism", texture = 136246 },
@@ -15,7 +15,7 @@ addon.IconSettings = {
     },
     {
         kind = "ore", key = "oreIcon", label = "Ore icon",
-        tooltip = "Choose the icon used for mining markers and saved minimap pins. None hides GatherGlow's ore visuals; ore sounds still use Alert volume.",
+        tooltip = "Choose the icon used for mining markers and saved minimap pins. None hides only the world marker; minimap pins use the GatherGlow crystal and follow Show minimap pins. Ore sounds still use Alert volume.",
         options = {
             { id = "default", label = "GatherGlow crystal", texture = textureDirectory .. "OreCrystal.tga" },
             { id = "profession", label = "Mining", texture = 136248 },
@@ -61,4 +61,15 @@ function addon.GetIconTexture(kind)
     end
     local choice = addon.db and definition.byID[addon.db[definition.key]]
     return (choice or definition.byID.default).texture
+end
+
+function addon.GetMinimapIconTexture(kind)
+    if kind ~= "herb" and kind ~= "ore" and kind ~= "fishing" then
+        return
+    end
+    local texture = addon.GetIconTexture(kind)
+    if not texture and (kind == "herb" or kind == "ore") then
+        return settingsByKind[kind].byID.default.texture
+    end
+    return texture
 end

@@ -133,7 +133,7 @@ local function updatePins()
     local textures = {}
     for kind in pairs(PIN_TOOLTIPS) do
         if addon.HasProfession(kind) then
-            textures[kind] = addon.GetIconTexture(kind)
+            textures[kind] = addon.GetMinimapIconTexture(kind)
         end
     end
     if not next(textures) or not Minimap:IsVisible() or IsInInstance() then

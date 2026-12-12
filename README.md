@@ -6,7 +6,7 @@ The **Alert volume** slider in the same panel controls both herb and ore sounds 
 
 The **Marker size** slider changes herb, ore and skinning markers from **75% to 175%** in 5% steps, with **100%** as the default. The icon, glow and range flash resize together, apply immediately and remember your choice. Minimap pins keep their usual size. The existing Enable GatherGlow switch controls the markers at every size.
 
-Each icon dropdown also includes **None**. For herbs, ore, and skinning, this hides GatherGlow's entire marker, glow, and range flash. For herbs and ore, it also hides that type's saved minimap pins. Herb and ore sounds continue to follow **Alert volume**; skinning stays silent. For fishing, **None** hides the saved minimap pins and their tooltips. Choose another icon to show the marker or pins again. The saved None choice only affects GatherGlow's visuals.
+Each icon dropdown also includes **None**. For herbs, ore, and skinning, this hides GatherGlow's entire world marker, glow, and range flash. Herb and ore minimap pins follow **Show minimap pins**; when their icon choice is **None**, pins use the default GatherGlow leaf or crystal. Herb and ore sounds continue to follow **Alert volume**; skinning stays silent. For fishing, **None** hides the saved minimap pins and their tooltips. Choose another icon to show the world marker or fishing pins again. The saved None choice only affects GatherGlow's visuals.
 
 ## Saved gathering spots
 
@@ -46,6 +46,12 @@ GatherGlow's original code, documentation, and artwork are available under the [
 The fishing locations are adapted from Wuild's GatherLite Forever database. See [the fishing data notice](PoolData-LICENSE.txt) for provenance and the accompanying license notice.
 
 ## Changelog
+
+### 0.1.33
+
+- Fixes **None** hiding saved herb and ore minimap pins. It now hides only their world marker, glow and range flash.
+- Keeps herb and ore pins under **Show minimap pins**, using the default leaf or crystal when the icon choice is **None**. Other icon choices still customize both world markers and pins.
+- Preserves saved icon choices and learned spots. Gathering sounds and fishing's **None** option keep their existing behavior; skinning stays silent.
 
 ### 0.1.32
 
