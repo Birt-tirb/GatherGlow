@@ -10,7 +10,7 @@ Each icon dropdown also includes **None**. For herbs, ore, and skinning, this hi
 
 ## Saved gathering spots
 
-GatherGlow automatically remembers herb and ore spots after you successfully gather and open their loot. Faint minimap pins use your chosen herb and ore icons and show **Known herb spot—may be empty** or **Known ore spot—may be empty** on hover. Nearby repeat gathers merge into one spot.
+GatherGlow automatically remembers herb and ore spots after you successfully gather and open their loot. Faint minimap pins use your chosen herb and ore icons and show **Known herb spot—may be empty** or **Known ore spot—may be empty** on hover. Repeat gathers of the same type within 10 yards merge into one spot. At 10,000 learned spots across the account, GatherGlow keeps existing spots and stops adding new ones.
 
 Spots are learned from your gathers, using your location within gathering range; they are approximate possible locations rather than live spawn detection. They are saved for future visits and shared by characters on this account, with pins shown only for the current character's learned professions. Skinning is not recorded.
 
@@ -25,7 +25,7 @@ Markers and sounds follow the professions this character has learned: herbs need
 - Herbs chime and ore plays an anvil strike once per encounter. During combat the cue waits until WoW can still detect a gathering target after the fight. Skinning is silent.
 - Faint blue fish on the minimap mark 337 known fishing pool and wreckage locations across 17 established Azeroth zones. Hover a pin for "Known fishing spot—may be empty". Native minimap tooltips take priority. Pins indicate saved locations. A pool may be empty when you arrive.
 
-GatherGlow follows the gathering target WoW selects for your Interact Key. On characters with Skinning, it temporarily requests an Interact Key nameplate for a dead creature and restores the previous setting when you move away. Changes wait until combat ends when necessary.
+GatherGlow follows the gathering target WoW selects for your Interact Key. With a skinning icon selected on a character who knows Skinning, it temporarily requests an Interact Key nameplate for a dead creature and restores the previous setting when you move away. Changes wait until combat ends when necessary.
 
 For the amber hides to appear, learn Skinning and enable **Enemy Unit Nameplate** under **Esc > Options > Gameplay > Nameplates** so WoW can provide corpse nameplates. Hover the **Skinning setup** note in GatherGlow's options for these instructions; the note is always available.
 
@@ -46,6 +46,15 @@ GatherGlow's original code, documentation, and artwork are available under the [
 The fishing locations are adapted from Wuild's GatherLite Forever database. See [the fishing data notice](PoolData-LICENSE.txt) for provenance and the accompanying license notice.
 
 ## Changelog
+
+### 0.1.34
+
+- GatherGlow now keeps your original WoW interaction settings if a value is temporarily unavailable. It retries blocked changes at longer intervals and respects manual changes.
+- Skinning markers wait for a skinning cursor or confirmation that looting is complete. The same selected corpse stays steady when nearby targets change. Skinning stays silent.
+- Unrelated loot windows no longer cancel a successful herb or ore gather. Saved spots survive gaps in the list, and repeat gathers exactly 10 yards apart merge correctly.
+- The minimap checks a smaller area when you have many saved spots. Overlapping pins show the tooltip for the closest pin, and missing fishing locations get another chance to load.
+
+Use **/reload** after updating from 0.1.32 or 0.1.33. If upgrading from 0.1.31 or earlier, restart WoW to load the gathering spot file.
 
 ### 0.1.33
 

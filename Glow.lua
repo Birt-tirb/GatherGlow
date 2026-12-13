@@ -93,12 +93,13 @@ burst:SetScript("OnFinished", function() flash:Hide() end)
 
 local enabled
 local inWorld = true
-local activePlate, activeKind, activeInRange
+local activePlate, activeKind, activeInRange, activeCorpseGUID
 local sessionSettings = {}
 local corpsePlateWanted
 local writingSettings = {}
 local deferredWrites = {}
 local manualSettings = {}
+local settingRetries = {}
 
 local function SavedSettings()
     if not addon.db then
@@ -184,74 +185,113 @@ local function ObserveSetting(name, value)
     end
     settings[name] = nil
     deferredWrites[name] = nil
+    settingRetries[name] = nil
     manualSettings[name] = true
 end
 
-local function OriginalSetting(name, saved, current)
-    if type(saved) == "string" then
+local function SavedValues(name, saved)
+    if type(saved) == "string" and SettingNumber(saved) then
         -- Older releases stored only the original value.
-        local oldApplied = legacyApplied[name] or tonumber(requiredValues[name])
-        return current == oldApplied and saved or nil
+        return saved, legacyApplied[name] or tonumber(requiredValues[name])
     end
-    if type(saved) == "table" and type(saved.original) == "string" and current == saved.applied then
-        return saved.original
+    if type(saved) == "table" and type(saved.original) == "string" and SettingNumber(saved.original) then
+        local applied = SettingNumber(saved.applied)
+        if applied then
+            return saved.original, applied, SettingNumber(saved.previousApplied)
+        end
     end
 end
 
-local function ApplySetting(name)
+local function ApplySetting(name, previous)
     if manualSettings[name] then
-        return
+        return true
     end
     local desired = requiredValues[name]
     local current = C_CVar.GetCVar(name)
     local currentNumber = SettingNumber(current)
     local desiredNumber = tonumber(desired)
-    if not currentNumber or currentNumber == desiredNumber then
-        return
+    if not currentNumber then
+        return false, previous
     end
-    if minimumSettings[name] and currentNumber > desiredNumber then
-        return
+    -- Never overwrite a preference changed while a failed request was waiting.
+    if (previous and currentNumber ~= previous) or currentNumber == desiredNumber
+        or (minimumSettings[name] and currentNumber > desiredNumber) then
+        return true
     end
     local settings = SavedSettings()
     local saved = settings[name]
-    local original = OriginalSetting(name, saved, currentNumber)
-    local change = { original = original or current, applied = desiredNumber }
+    local original, owned, previousOwned = SavedValues(name, saved)
+    if currentNumber ~= owned and currentNumber ~= previousOwned then original = nil end
+    local change = { original = original or tostring(current), applied = desiredNumber }
     settings[name] = change
     local applied, success = WriteSetting(name, desired, current)
     local appliedNumber = SettingNumber(applied)
     if appliedNumber and appliedNumber ~= currentNumber then
         -- The client may clamp the request. Restore against what it actually accepted.
         change.applied = appliedNumber
+        return true
     elseif appliedNumber or success == false then
-        settings[name] = original and appliedNumber == currentNumber and saved or nil
+        settings[name] = original and saved or nil
+    elseif original then
+        -- An upgrade may already own a different value. Keep that ownership
+        -- too until a readable result tells us whether this request took effect.
+        change.previousApplied = currentNumber
     end
+    return false, currentNumber
 end
 
 local function RestoreSetting(name)
     local settings = SavedSettings()
-    local saved = settings[name]
-    settings[name] = nil
+    local original, owned, previousOwned = SavedValues(name, settings[name])
+    if not original then
+        settings[name] = nil
+        return true
+    end
     local current = C_CVar.GetCVar(name)
     local currentNumber = SettingNumber(current)
-    local original = OriginalSetting(name, saved, currentNumber)
-    if original then
-        local restored = WriteSetting(name, original, current)
-        local restoredNumber = SettingNumber(restored)
-        if not restoredNumber or restoredNumber == currentNumber then
-            settings[name] = saved
+    if not currentNumber then
+        -- An unavailable read is not evidence that the player took control.
+        return false
+    end
+    if (currentNumber == owned or currentNumber == previousOwned) and currentNumber ~= tonumber(original) then
+        local restored = SettingNumber(WriteSetting(name, original, current))
+        if not restored or restored == currentNumber then return false end
+        if restored ~= tonumber(original) then
+            settings[name] = { original = original, applied = restored }
+            return false
         end
     end
+    settings[name] = nil
+    return true
+end
+
+local function RequestSetting(name, apply)
+    local retry = settingRetries[name]
+    if retry and retry.apply ~= apply then retry = nil end
+    local done, previous
+    if apply then
+        done, previous = ApplySetting(name, retry and retry.previous)
+    else
+        done = RestoreSetting(name)
+    end
+    if done then
+        settingRetries[name] = nil
+        return
+    end
+    -- Allow one retry on the next update, then back off to once per 30 seconds.
+    local delay = retry and math.min(30, math.max(1, retry.delay * 2)) or 0
+    settingRetries[name] = { apply = apply, previous = previous, delay = delay, due = GetTime() + delay }
 end
 
 local function RestoreSettings()
-    RestoreSetting(corpseSetting)
+    RequestSetting(corpseSetting, false)
     corpsePlateWanted = nil
-    RestoreSetting(objectSetting)
-    RestoreSetting(arcSetting)
-    RestoreSetting(inRangeSetting)
-    RestoreSetting(objectRangeSetting)
-    RestoreSetting(rangeSetting)
-    RestoreSetting(interactSetting)
+    RequestSetting(objectSetting, false)
+    RequestSetting(arcSetting, false)
+    RequestSetting(inRangeSetting, false)
+    RequestSetting(objectRangeSetting, false)
+    RequestSetting(rangeSetting, false)
+    RequestSetting(interactSetting, false)
 end
 
 local function IsKnownTrue(value)
@@ -373,22 +413,25 @@ local function IsCorpse(unit)
 end
 
 local function UpdateCorpsePlate(corpse)
-    if corpsePlateWanted == corpse or InCombatLockdown() then
+    if corpse and not addon.GetIconTexture("skinning") then corpse = false end
+    local retry = settingRetries[corpseSetting]
+    if corpsePlateWanted == corpse and (not retry or retry.due > GetTime()) then
         return
     end
-    if corpse then
-        -- Request the corpse's plate before trying to find its frame.
-        ApplySetting(corpseSetting)
-    else
-        RestoreSetting(corpseSetting)
-        if SavedSettings()[corpseSetting] then
-            return
-        end
-    end
+    if InCombatLockdown() then return end
     corpsePlateWanted = corpse
+    RequestSetting(corpseSetting, corpse)
 end
 
-local function HasSkinnableTooltip(unit)
+local function ReadGUID(unit)
+    local guid = UnitGUID(unit)
+    if not issecretvalue(guid) and type(guid) == "string" and guid ~= "" then
+        return guid
+    end
+end
+
+local function HasSkinnableTooltip(unit, guid)
+    if not guid then return false end
     local data = C_TooltipInfo.GetUnit(unit)
     if issecretvalue(data) or not data then
         return
@@ -403,8 +446,10 @@ local function HasSkinnableTooltip(unit)
             if not issecretvalue(text) and type(text) == "string" then
                 text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
                 if text == UNIT_SKINNABLE_LEATHER or text == UNIT_SKINNABLE then
-                    local guid = UnitGUID(unit)
-                    return issecretvalue(guid) or not guid or not IsKnownTrue(CanLootUnit(guid))
+                    -- The tooltip alone can say Skinnable while loot remains.
+                    -- Wait for a readable negative unless the cursor already confirms skinning.
+                    local canLoot = CanLootUnit(guid)
+                    return not issecretvalue(canLoot) and canLoot == false
                 end
             end
         end
@@ -431,7 +476,7 @@ end
 
 local function ClearGlow()
     if activePlate then
-        activePlate, activeKind, activeInRange = nil, nil, nil
+        activePlate, activeKind, activeInRange, activeCorpseGUID = nil, nil, nil, nil
         StopFlash()
         pulse:Stop()
         glow:Hide()
@@ -446,10 +491,7 @@ local function UpdateGatheringChime(plate, kind, unit)
         return
     end
 
-    local guid = UnitGUID(unit)
-    if issecretvalue(guid) or type(guid) ~= "string" or guid == "" then
-        guid = nil
-    end
+    local guid = ReadGUID(unit)
     local now = GetTime()
     local encounter = guid and chimeEncounters[guid]
     local function CanReuse(previous)
@@ -497,7 +539,7 @@ local function UpdateGatheringChime(plate, kind, unit)
     end
 end
 
-local function ShowGlow(plate, kind)
+local function ShowGlow(plate, kind, corpseGUID)
     local texture = addon.GetIconTexture(kind)
     if not texture then
         ClearGlow()
@@ -507,10 +549,16 @@ local function ShowGlow(plate, kind)
     -- Refresh this before the same-target fast path for immediate slider updates.
     glow:SetScale(addon.GetMarkerScale())
     center:SetTexture(texture)
-    if plate == activePlate and kind == activeKind then
+    -- A nameplate can be reused for another corpse, or the same corpse
+    -- can switch between the selected and interaction nameplates.
+    local sameCorpse = corpseGUID and corpseGUID == activeCorpseGUID
+    local newCorpse = corpseGUID and activeCorpseGUID and not sameCorpse
+    if plate == activePlate and kind == activeKind and not newCorpse then
+        activeCorpseGUID = corpseGUID or activeCorpseGUID
         return true
     end
-    activePlate, activeKind, activeInRange = plate, kind, nil
+    if not sameCorpse then activeInRange = nil end
+    activePlate, activeKind, activeCorpseGUID = plate, kind, corpseGUID
     local style = glowStyles[kind]
     halo:SetVertexColor(unpack(style.color))
     glow:SetParent(plate)
@@ -533,10 +581,11 @@ function addon.RefreshGlow()
     local kind = gameObject and GetUnitCursorKind(interactUnit) or nil
     local plate, unit = GetInteractPlate()
     unit = unit or interactUnit
+    local corpseGUID = corpse and plate and ReadGUID(unit) or nil
     if plate then
         gameObject = gameObject or IsKnownTrue(UnitIsGameObject(unit))
         kind = kind or GetKind(plate, unit)
-        if corpse and kind ~= "skinning" and HasSkinnableTooltip(unit) then
+        if corpse and kind ~= "skinning" and HasSkinnableTooltip(unit, corpseGUID) then
             kind = "skinning"
         end
     end
@@ -548,7 +597,7 @@ function addon.RefreshGlow()
         UpdateGatheringChime(plate, kind, unit)
     end
     if plate and ((kind == "skinning" and corpse) or gatheringObject) then
-        if ShowGlow(plate, kind) then
+        if ShowGlow(plate, kind, corpseGUID) then
             UpdateGlowRange(interactUnit)
         end
         return
@@ -558,8 +607,9 @@ function addon.RefreshGlow()
     -- doesn't supply a gathering marker.
     if addon.HasProfession("skinning") and IsCorpse("target") then
         local targetPlate = GetAccessiblePlate("target")
-        if targetPlate and HasSkinnableTooltip("target") then
-            if ShowGlow(targetPlate, "skinning") then
+        local targetGUID = targetPlate and ReadGUID("target")
+        if targetPlate and HasSkinnableTooltip("target", targetGUID) then
+            if ShowGlow(targetPlate, "skinning", targetGUID) then
                 UpdateGlowRange("target")
             end
             return
@@ -568,25 +618,52 @@ function addon.RefreshGlow()
     ClearGlow()
 end
 
+local function RetrySettings(force)
+    if not next(settingRetries) or not inWorld or InCombatLockdown() then return end
+    local now = GetTime()
+    for name, retry in pairs(settingRetries) do
+        if enabled and name == corpseSetting then
+            -- RefreshGlow must recheck the current target before any corpse retry.
+            if force then retry.due = now end
+        elseif force or now >= retry.due then
+            RequestSetting(name, retry.apply)
+        end
+    end
+end
+
+local elapsed = 0
+local function OnUpdate(_, delta)
+    elapsed = elapsed + delta
+    if elapsed < refreshInterval then return end
+    elapsed = 0
+    RetrySettings(false)
+    if enabled then
+        addon.RefreshGlow()
+    elseif not next(settingRetries) then
+        events:SetScript("OnUpdate", nil)
+    end
+end
+
 local setupPending
 local function Configure()
+    -- A toggle supersedes any pending writes in the opposite direction.
+    settingRetries = {}
+    corpsePlateWanted = nil
     setupPending = InCombatLockdown()
-    if setupPending then
-        return
-    end
-    if enabled then
-        corpsePlateWanted = nil
+    if not setupPending and enabled then
         -- Ask for earlier detection and WoW's widest targeting angle. The client still
         -- decides how far away each object can be picked as an interact target.
-        ApplySetting(rangeSetting)
-        ApplySetting(objectRangeSetting)
-        ApplySetting(inRangeSetting)
-        ApplySetting(arcSetting)
-        ApplySetting(interactSetting)
-        ApplySetting(objectSetting)
-    else
+        RequestSetting(rangeSetting, true)
+        RequestSetting(objectRangeSetting, true)
+        RequestSetting(inRangeSetting, true)
+        RequestSetting(arcSetting, true)
+        RequestSetting(interactSetting, true)
+        RequestSetting(objectSetting, true)
+    elseif not setupPending then
         RestoreSettings()
     end
+    elapsed = 0
+    events:SetScript("OnUpdate", (enabled or next(settingRetries)) and OnUpdate or nil)
 end
 
 function addon.SetGlowEnabled(value)
@@ -601,17 +678,8 @@ function addon.SetGlowEnabled(value)
     Configure()
 
     if enabled then
-        local elapsed = 0
-        events:SetScript("OnUpdate", function(_, delta)
-            elapsed = elapsed + delta
-            if elapsed >= refreshInterval then
-                elapsed = 0
-                addon.RefreshGlow()
-            end
-        end)
         addon.RefreshGlow()
     else
-        events:SetScript("OnUpdate", nil)
         chimeEncounters = {}
         recentChimeEncounter = nil
         ClearGlow()
@@ -637,13 +705,17 @@ events:SetScript("OnEvent", function(_, event, name, value)
         recentChimeEncounter = nil
         ClearGlow()
         UpdateCorpsePlate(false)
-    elseif event == "PLAYER_ENTERING_WORLD" then
-        inWorld = true
-        addon.RefreshGlow()
-    elseif event == "PLAYER_REGEN_ENABLED" then
+    elseif event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_REGEN_ENABLED" then
+        if event == "PLAYER_ENTERING_WORLD" then inWorld = true end
         if setupPending then
             Configure()
+        else
+            RetrySettings(true)
         end
+        addon.RefreshGlow()
+    elseif activeKind == "skinning" then
+        -- An unrelated soft target change can leave the selected corpse in range.
+        -- Resolve the marker before deciding whether to reset its flash.
         addon.RefreshGlow()
     else
         ClearGlow()

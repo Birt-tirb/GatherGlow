@@ -1,4 +1,4 @@
-GatherGlow 0.1.33 for World of Warcraft: Forever 1.60.1
+GatherGlow 0.1.34 for World of Warcraft: Forever 1.60.1
 
 Install
 1. Close WoW: Forever.
@@ -54,8 +54,8 @@ Your selected skinnable corpse is a fallback when its nameplate is available.
 GatherGlow uses WoW's widest Interact Key angle, so the marker can appear on
 targets off to the side. It requests a 60-yard range, and WoW determines
 which nearby target is actually available.
-On characters with Skinning, GatherGlow temporarily requests an Interact Key
-nameplate for a dead creature.
+With a skinning icon selected on a character who knows Skinning, GatherGlow
+temporarily requests an Interact Key nameplate for a dead creature.
 It restores the previous setting when you move away. Changes wait until combat
 ends when necessary.
 For the amber hide, learn Skinning and enable Enemy Unit Nameplate under Esc > Options >
@@ -83,7 +83,8 @@ Known ore spot—may be empty
 They mark approximate gathering locations for future visits, not confirmed
 active nodes. Nearby repeat gathers merge. Saved spots are shared by characters
 on this account, and each type requires the corresponding learned profession.
-Skinning locations are not recorded.
+Skinning locations are not recorded. The account can store 10,000 herb and ore
+spots in total. At that limit, existing spots stay and new spots stop saving.
 
 Show minimap pins under Esc > Options > AddOns > GatherGlow is a separate saved
 checkbox for all herb, ore and fishing pins. It starts on. Turn it off to hide
@@ -99,13 +100,24 @@ for an active pool when you get there. Native minimap tooltips take priority.
 The included locations do not cover Forever's new zones.
 
 Using saved gathering spots
-1. Reload WoW after updating from 0.1.32; restart WoW for a new installation.
+1. Use /reload after updating from 0.1.32 or 0.1.33. Restart WoW for a new
+   installation or an upgrade from 0.1.31 or earlier.
 2. Gather and loot a herb or ore node with GatherGlow enabled.
 3. Move away and check its faint minimap pin. It marks a known spot that may
    be empty, not an active spawn.
 4. Turn Show minimap pins off to hide all GatherGlow pins, then back on.
    World markers and sounds keep working while pins are off.
 5. Reload or log back in and check that the learned spot is remembered.
+
+Changes in 0.1.34
+- Keeps original WoW interaction settings through temporary read failures.
+  Retries blocked changes at longer intervals and respects manual changes.
+- Waits for a skinning cursor or confirmation that looting is complete.
+  Keeps the same selected corpse steady when nearby targets change.
+- Saves gathers even if unrelated loot windows open. Preserves valid spots
+  after gaps in the saved list and merges repeat gathers exactly 10 yards apart.
+- Checks a smaller area for nearby minimap pins, shows the closest pin's
+  tooltip and retries fishing locations that could not load.
 
 Changes in 0.1.33
 - Fixed None hiding saved herb and ore minimap pins. It now hides only their

@@ -1,6 +1,7 @@
 local _, addon = ...
 
 local MERGE_DISTANCE = 10
+local MERGE_TENTHS = MERGE_DISTANCE * 10
 local MAX_SPOTS = 10000
 local MAX_CAST_SECONDS = 30
 local LOOT_GRACE_SECONDS = 1
@@ -31,11 +32,13 @@ local function coordinate(value)
     return finite(value) and math.abs(value) <= MAX_COORDINATE
 end
 
-local function lowerBound(spots, north)
+-- First point at or above the limit, or strictly above it for an upper bound.
+local function northBound(spots, north, upper)
     local first, last = 1, #spots + 1
     while first < last do
         local middle = math.floor((first + last) / 2)
-        if spots[middle].north < north then
+        local value = spots[middle].north
+        if value < north or (upper and value == north) then
             first = middle + 1
         else
             last = middle
@@ -44,22 +47,63 @@ local function lowerBound(spots, north)
     return first
 end
 
-local function addToIndex(continent, kind, north, west)
-    local spots = byContinent[continent]
-    if not spots then
-        spots = {}
-        byContinent[continent] = spots
-    end
-    local start = lowerBound(spots, north - MERGE_DISTANCE)
-    for index = start, #spots do
+local function tenths(value)
+    return math.floor(value * 10 + 0.5)
+end
+
+-- Saved coordinates are rounded to tenths. Use that same integer grid for
+-- distance checks so two rounded points exactly ten yards apart always merge.
+local function overlaps(spots, kind, north10, west10, first, last)
+    for index = first or 1, last or #spots do
         local other = spots[index]
-        if other.north > north + MERGE_DISTANCE then break end
         if other.kind == kind then
-            local dn, dw = other.north - north, other.west - west
-            if dn * dn + dw * dw <= MERGE_DISTANCE * MERGE_DISTANCE then return false end
+            local dn, dw = tenths(other.north) - north10, tenths(other.west) - west10
+            if dn * dn + dw * dw <= MERGE_TENTHS * MERGE_TENTHS then return true end
         end
     end
-    table.insert(spots, lowerBound(spots, north), { kind = kind, north = north, west = west })
+end
+
+-- During a bulk load check only the nine cells touching a spot, keeping the
+-- first saved position. The temporary grid can be released after sorting.
+local function loadBucket(grid, continent, kind, north10, west10)
+    local rows = grid[continent] or {}
+    grid[continent] = rows
+    local row = math.floor(north10 / MERGE_TENTHS)
+    local column = math.floor(west10 / MERGE_TENTHS)
+    for i = row - 1, row + 1 do
+        local cells = rows[i]
+        if cells then
+            for j = column - 1, column + 1 do
+                if cells[j] and overlaps(cells[j], kind, north10, west10) then return end
+            end
+        end
+    end
+    rows[row] = rows[row] or {}
+    rows[row][column] = rows[row][column] or {}
+    return rows[row][column]
+end
+
+local function addSpot(continent, kind, north, west, grid)
+    local north10, west10 = tenths(north), tenths(west)
+    local spots = byContinent[continent] or {}
+    byContinent[continent] = spots
+    local bucket
+    if grid then
+        bucket = loadBucket(grid, continent, kind, north10, west10)
+        if not bucket then return false end
+    else
+        local first = northBound(spots, (north10 - MERGE_TENTHS) / 10)
+        local last = northBound(spots, (north10 + MERGE_TENTHS) / 10, true) - 1
+        if overlaps(spots, kind, north10, west10, first, last) then return false end
+    end
+    local spot = { kind = kind, north = north10 / 10, west = west10 / 10 }
+    if bucket then
+        bucket[#bucket + 1] = spot
+        spots[#spots + 1] = spot
+    else
+        table.insert(spots, northBound(spots, spot.north), spot)
+    end
+    saved[#saved + 1] = { continent, kind, spot.north, spot.west }
     return true
 end
 
@@ -70,20 +114,21 @@ local function loadSpots()
     cachedDB, saved, byContinent = db, {}, {}
     local source = db.gatherSpots
     if readable(source) and type(source) == "table" then
-        -- Compact saved records are { continent, kind, north, west }. Bound the
-        -- work as well as storage when repairing malformed SavedVariables.
-        for index = 1, math.min(#source, MAX_SPOTS) do
+        local grid = {}
+        -- The length operator can stop at the first hole in a sparse save.
+        -- Check every permitted slot, preserving the original recording order.
+        for index = 1, MAX_SPOTS do
             local record = source[index]
             if readable(record) and type(record) == "table" then
                 local continent, kind, north, west = record[1], record[2], record[3], record[4]
                 if integer(continent, 0, 65535) and readable(kind) and (kind == "herb" or kind == "ore")
                     and coordinate(north) and coordinate(west) then
-                    north, west = math.floor(north * 10 + 0.5) / 10, math.floor(west * 10 + 0.5) / 10
-                    if addToIndex(continent, kind, north, west) then
-                        saved[#saved + 1] = { continent, kind, north, west }
-                    end
+                    addSpot(continent, kind, north, west, grid)
                 end
             end
+        end
+        for _, spots in pairs(byContinent) do
+            table.sort(spots, function(a, b) return a.north < b.north end)
         end
     end
     db.gatherSpots = saved
@@ -95,6 +140,15 @@ end
 function addon.GetGatherSpots(continent)
     if not integer(continent, 0, 65535) or not loadSpots() then return empty end
     return byContinent[continent] or empty
+end
+
+-- Inclusive bounds over the cached array avoid copying points each map tick.
+function addon.GetGatherSpotsInRange(continent, minimumNorth, maximumNorth)
+    local spots = addon.GetGatherSpots(continent)
+    if not finite(minimumNorth) or not finite(maximumNorth) or minimumNorth > maximumNorth then
+        return spots, 1, 0
+    end
+    return spots, northBound(spots, minimumNorth), northBound(spots, maximumNorth, true) - 1
 end
 
 local function spellName(spellID)
@@ -160,16 +214,19 @@ end
 
 local function saveAttempt(attempt)
     if not canRecord(attempt.kind) or not nearby(attempt) or not loadSpots() or #saved >= MAX_SPOTS then return end
-    local north = math.floor(attempt.north * 10 + 0.5) / 10
-    local west = math.floor(attempt.west * 10 + 0.5) / 10
-    if addToIndex(attempt.continent, attempt.kind, north, west) then
-        saved[#saved + 1] = { attempt.continent, attempt.kind, north, west }
+    if addSpot(attempt.continent, attempt.kind, attempt.north, attempt.west) then
         if addon.RefreshFishing then addon.RefreshFishing() end
     end
 end
 
 local function confirm(attempt, currentTime)
     if not attempt.succeeded or not attempt.looted then return end
+    -- An early unrelated window may predate the success by several seconds.
+    -- Keep the success eligible for its own loot window.
+    if attempt.succeeded - attempt.looted > LOOT_GRACE_SECONDS then
+        attempt.looted = nil
+        return
+    end
     pending = nil
     if math.abs(attempt.succeeded - attempt.looted) <= LOOT_GRACE_SECONDS
         and currentTime - attempt.started <= MAX_CAST_SECONDS then
@@ -211,11 +268,12 @@ local function onEvent(_, event, unit, argument, spellID, sentSpellID)
         if not pending then return end
         -- LOOT_OPENED's arguments are autoLoot, isFromItem. Support either
         -- event order, but only this in-flight gathering cast may consume it.
-        if not lootCanConfirm(argument) or not nearby(pending) then pending = nil; return end
         if pending.succeeded and currentTime - pending.succeeded > LOOT_GRACE_SECONDS then
             pending = nil
             return
         end
+        if not lootCanConfirm(argument) then return end
+        if not nearby(pending) then pending = nil; return end
         pending.looted = currentTime
         confirm(pending, currentTime)
         return

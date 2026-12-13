@@ -8,7 +8,9 @@ local PIN_TOOLTIPS = {
     herb = "Known herb spot—may be empty",
     ore = "Known ore spot—may be empty",
 }
-local poolsByContinent
+local poolsByContinent = {}
+local unresolvedPools = addon.PoolLocations
+local retryTicks, retryDelay = 0, 1
 local overlay, ticker
 local pins = {}
 local tooltipKind
@@ -17,25 +19,34 @@ local function isReadable(value)
     return not issecretvalue or not issecretvalue(value)
 end
 
+local function finite(value)
+    return isReadable(value) and type(value) == "number" and value == value
+        and value ~= math.huge and value ~= -math.huge
+end
+
+local function vectorXY(vector)
+    if not isReadable(vector) then return end
+    local kind = type(vector)
+    if (kind ~= "table" and kind ~= "userdata") or type(vector.GetXY) ~= "function" then return end
+    local x, y = vector:GetXY()
+    if finite(x) and finite(y) then return x, y end
+end
+
 local function worldPosition(mapID, mapPosition)
-    if not isReadable(mapPosition) or not mapPosition then
-        return
-    end
-
+    -- A readable vector may still contain restricted coordinates.
+    local x, y = vectorXY(mapPosition)
+    if not x or x < 0 or x > 1 or y < 0 or y > 1 then return end
     local continent, position = C_Map.GetWorldPosFromMapPos(mapID, mapPosition)
-    if not isReadable(continent) or not isReadable(position) or not continent or not position then
-        return
-    end
-
-    local north, west = position:GetXY()
-    if isReadable(north) and isReadable(west) and north and west then
-        return continent, north, west
-    end
+    if not finite(continent) then return end
+    local north, west = vectorXY(position)
+    if north then return continent, north, west end
 end
 
 local function indexPools()
-    poolsByContinent = {}
-    for mapID, locations in pairs(addon.PoolLocations) do
+    -- Map data can be unavailable on login. Retry only failed conversions
+    -- using the existing ticker, leaving resolved pools indexed exactly once.
+    local failed
+    for mapID, locations in pairs(unresolvedPools) do
         for _, packed in ipairs(locations) do
             local x = math.floor(packed / 10000) / 10000
             local y = (packed % 10000) / 10000
@@ -44,8 +55,18 @@ local function indexPools()
                 local pools = poolsByContinent[continent] or {}
                 poolsByContinent[continent] = pools
                 pools[#pools + 1] = { north = north, west = west }
+            else
+                failed = failed or {}
+                local remaining = failed[mapID] or {}
+                failed[mapID] = remaining
+                remaining[#remaining + 1] = packed
             end
         end
+    end
+    unresolvedPools = failed
+    if failed then
+        retryTicks = retryDelay / UPDATE_INTERVAL
+        retryDelay = math.min(30, retryDelay * 2)
     end
 end
 
@@ -101,12 +122,16 @@ local function updateTooltip(visible)
     end
     local x, y = cursorX / scale - centerX, cursorY / scale - centerY
     local halfSize = PIN_SIZE / 2
-    local hoveredKind
+    local hoveredKind, nearest
     for index = 1, visible do
         local pin = pins[index]
-        if math.abs(x - pin.x) <= halfSize and math.abs(y - pin.y) <= halfSize then
-            hoveredKind = pin.kind
-            break
+        local dx, dy = x - pin.x, y - pin.y
+        if math.abs(dx) <= halfSize and math.abs(dy) <= halfSize then
+            local distance = dx * dx + dy * dy
+            -- Break ties by kind so reordering the saved points can't flip the tooltip.
+            if not nearest or distance < nearest or (distance == nearest and pin.kind > hoveredKind) then
+                hoveredKind, nearest = pin.kind, distance
+            end
         end
     end
     if not hoveredKind then
@@ -142,7 +167,7 @@ local function updatePins()
     end
 
     local mapID = C_Map.GetBestMapForUnit("player")
-    if not isReadable(mapID) or not mapID then
+    if not finite(mapID) then
         hidePins(0)
         return
     end
@@ -150,21 +175,21 @@ local function updatePins()
     local continent, playerNorth, playerWest = worldPosition(mapID, C_Map.GetPlayerMapPosition(mapID, "player"))
     local radius = C_Minimap.GetViewRadius()
     local width, height = Minimap:GetSize()
-    if not continent or not isReadable(radius) or not radius or radius <= 0
-        or not isReadable(width) or not isReadable(height) or not width or not height
+    if not continent or not finite(radius) or radius <= 0
+        or not finite(width) or not finite(height)
         or width <= PIN_SIZE + 2 or height <= PIN_SIZE + 2 then
         hidePins(0)
         return
     end
 
-    if textures.fishing and not poolsByContinent then
+    if textures.fishing and unresolvedPools and retryTicks <= 0 then
         indexPools()
     end
 
     local facing = 0
     if C_CVar.GetCVarBool("rotateMinimap") and not C_Minimap.IsRotateMinimapIgnored() then
         facing = GetPlayerFacing()
-        if not isReadable(facing) or not facing then
+        if not finite(facing) then
             hidePins(0)
             return
         end
@@ -178,8 +203,9 @@ local function updatePins()
     local square = GetMinimapShape and GetMinimapShape() == "SQUARE"
     local visible = 0
 
-    local function drawSpots(spots, defaultKind)
-        for _, spot in ipairs(spots) do
+    local function drawSpots(defaultKind, spots, first, last)
+        for index = first or 1, last or #spots do
+            local spot = spots[index]
             local kind = defaultKind or spot.kind
             local texture = isReadable(kind) and textures[kind]
             if texture and isReadable(spot.north) and isReadable(spot.west)
@@ -201,10 +227,16 @@ local function updatePins()
         end
     end
     if textures.fishing then
-        drawSpots(poolsByContinent[continent] or {}, "fishing")
+        drawSpots("fishing", poolsByContinent[continent] or {})
     end
     if textures.herb or textures.ore then
-        drawSpots(addon.GetGatherSpots(continent))
+        if addon.GetGatherSpotsInRange then
+            -- Project the square's corners onto the north axis before clipping.
+            local reach = square and radius * (math.abs(cosine) + math.abs(sine)) or radius
+            drawSpots(nil, addon.GetGatherSpotsInRange(continent, playerNorth - reach, playerNorth + reach))
+        else
+            drawSpots(nil, addon.GetGatherSpots(continent))
+        end
     end
 
     hidePins(visible)
@@ -228,9 +260,13 @@ function addon.SetFishingEnabled(enabled)
             overlay:EnableMouse(false)
             overlay:SetScript("OnHide", hideTooltip)
         end
+        retryTicks, retryDelay = 0, 1
         overlay:Show()
         updatePins()
-        ticker = C_Timer.NewTicker(UPDATE_INTERVAL, updatePins)
+        ticker = C_Timer.NewTicker(UPDATE_INTERVAL, function()
+            if retryTicks > 0 then retryTicks = retryTicks - 1 end
+            updatePins()
+        end)
     elseif not enabled and ticker then
         ticker:Cancel()
         ticker = nil
