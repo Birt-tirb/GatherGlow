@@ -24,6 +24,45 @@ local function finite(value)
         and value ~= math.huge and value ~= -math.huge
 end
 
+-- Classic has six zoom levels and separate indoor and outdoor scales.
+-- Compare the active zoom with the saved levels without changing either.
+local indoorRadii = { [0] = 150, 120, 90, 60, 40, 25 }
+local function minimapRadius()
+    if C_Minimap and C_Minimap.GetViewRadius then
+        return C_Minimap.GetViewRadius()
+    end
+    if not Minimap.GetZoom then return end
+    local zoom = Minimap:GetZoom()
+    if not finite(zoom) or not indoorRadii[zoom] then return end
+    local getCVar = C_CVar and C_CVar.GetCVar or GetCVar
+    local outside = getCVar and getCVar("minimapZoom")
+    local inside = getCVar and getCVar("minimapInsideZoom")
+    if not isReadable(outside) or not isReadable(inside) then return end
+    outside, inside = tonumber(outside), tonumber(inside)
+    local indoors
+    if outside and outside ~= inside then
+        indoors = outside ~= zoom
+    elseif IsIndoors then
+        indoors = IsIndoors()
+        if not isReadable(indoors) then return end
+    end
+    if indoors then return indoorRadii[zoom] end
+    return (7 - zoom) * 100 / 3
+end
+
+local function minimapFacing()
+    local getBool = C_CVar and C_CVar.GetCVarBool or GetCVarBool
+    local rotating = getBool and getBool("rotateMinimap")
+    if not isReadable(rotating) then return end
+    if not rotating then return 0 end
+    if C_Minimap and C_Minimap.IsRotateMinimapIgnored then
+        local ignored = C_Minimap.IsRotateMinimapIgnored()
+        if not isReadable(ignored) then return end
+        if ignored then return 0 end
+    end
+    if GetPlayerFacing then return GetPlayerFacing() end
+end
+
 local function vectorXY(vector)
     if not isReadable(vector) then return end
     local kind = type(vector)
@@ -104,9 +143,14 @@ end
 
 local function updateTooltip(visible)
     -- Keep the pins click-through and leave native tracking tooltips in charge.
-    local foci = GetMouseFoci()
-    if not isReadable(foci) or type(foci) ~= "table"
-        or not isReadable(foci[1]) or foci[1] ~= Minimap then
+    local focus
+    if GetMouseFoci then
+        local foci = GetMouseFoci()
+        if isReadable(foci) and type(foci) == "table" then focus = foci[1] end
+    elseif GetMouseFocus then
+        focus = GetMouseFocus()
+    end
+    if not isReadable(focus) or focus ~= Minimap then
         hideTooltip()
         return
     end
@@ -114,9 +158,8 @@ local function updateTooltip(visible)
     local cursorX, cursorY = GetCursorPosition()
     local centerX, centerY = overlay:GetCenter()
     local scale = overlay:GetEffectiveScale()
-    if not isReadable(cursorX) or not isReadable(cursorY)
-        or not isReadable(centerX) or not isReadable(centerY) or not isReadable(scale)
-        or not cursorX or not cursorY or not centerX or not centerY or not scale or scale <= 0 then
+    if not finite(cursorX) or not finite(cursorY) or not finite(centerX)
+        or not finite(centerY) or not finite(scale) or scale <= 0 then
         hideTooltip()
         return
     end
@@ -161,38 +204,36 @@ local function updatePins()
             textures[kind] = addon.GetMinimapIconTexture(kind)
         end
     end
-    if not next(textures) or not Minimap:IsVisible() or IsInInstance() then
+    if not next(textures) or not IsInInstance or not C_Map or not C_Map.GetBestMapForUnit
+        or not C_Map.GetPlayerMapPosition or not C_Map.GetWorldPosFromMapPos then
+        hidePins(0)
+        return
+    end
+    local visibleMap, instance = Minimap:IsVisible(), IsInInstance()
+    if not isReadable(visibleMap) or not visibleMap or not isReadable(instance) or instance ~= false then
         hidePins(0)
         return
     end
 
     local mapID = C_Map.GetBestMapForUnit("player")
-    if not finite(mapID) then
+    if not finite(mapID) or mapID < 1 or mapID ~= math.floor(mapID) then
         hidePins(0)
         return
     end
 
     local continent, playerNorth, playerWest = worldPosition(mapID, C_Map.GetPlayerMapPosition(mapID, "player"))
-    local radius = C_Minimap.GetViewRadius()
+    local radius = minimapRadius()
+    local facing = minimapFacing()
     local width, height = Minimap:GetSize()
     if not continent or not finite(radius) or radius <= 0
-        or not finite(width) or not finite(height)
+        or not finite(facing) or not finite(width) or not finite(height)
         or width <= PIN_SIZE + 2 or height <= PIN_SIZE + 2 then
         hidePins(0)
         return
     end
 
-    if textures.fishing and unresolvedPools and retryTicks <= 0 then
+    if textures.fishing and unresolvedPools and retryTicks <= 0 and CreateVector2D then
         indexPools()
-    end
-
-    local facing = 0
-    if C_CVar.GetCVarBool("rotateMinimap") and not C_Minimap.IsRotateMinimapIgnored() then
-        facing = GetPlayerFacing()
-        if not finite(facing) then
-            hidePins(0)
-            return
-        end
     end
 
     local cosine, sine = math.cos(facing), math.sin(facing)
@@ -200,7 +241,8 @@ local function updatePins()
     local inset = 1 - (PIN_SIZE + 2) / math.min(width, height)
     local insetRadius = radius * inset
     local radiusSquared = insetRadius * insetRadius
-    local square = GetMinimapShape and GetMinimapShape() == "SQUARE"
+    local shape = GetMinimapShape and GetMinimapShape()
+    local square = isReadable(shape) and shape == "SQUARE"
     local visible = 0
 
     local function drawSpots(defaultKind, spots, first, last)

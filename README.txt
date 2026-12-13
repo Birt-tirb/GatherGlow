@@ -1,20 +1,38 @@
-GatherGlow 0.1.34 for World of Warcraft: Forever 1.60.1
+GatherGlow 0.1.35 for World of Warcraft
+
+Retail and Forever have been tested in game. WoW selects the files it needs.
+Classic variants are experimental and have only been tested in simulations.
+
+Game                            Version     Known fishing spots
+Retail                          12.1.7      128 in Outland and Northrend
+Forever                         1.60.1      337 in original Azeroth
+Classic Era and Hardcore         1.15.9      337 in original Azeroth
+Burning Crusade Anniversary      2.5.6      439 in Azeroth and Outland
+Titan Reforged                   3.80.2     465 in Azeroth, Outland and Northrend
+Mists of Pandaria Classic        5.5.4      128 in Outland and Northrend
+
+The fishing list is partial. Herb and ore spots are learned as you gather.
+Your settings and learned spots stay separate for each WoW installation.
 
 Install
-1. Close WoW: Forever.
-2. Extract the GatherGlow folder to World of Warcraft\_forever_\Interface\AddOns.
-   GatherGlow_Camelot.toc should be directly inside the GatherGlow folder.
-3. Start WoW: Forever and make sure GatherGlow is enabled in the AddOns list.
+1. Close the game.
+2. Copy the entire GatherGlow folder into your client's Interface\AddOns folder.
+   For Retail, use World of Warcraft\_retail_\Interface\AddOns. For Forever,
+   use World of Warcraft\_forever_\Interface\AddOns. Keep all .toc files together
+   directly inside GatherGlow.
+3. Start the game and enable GatherGlow in the AddOns list.
 
 On or off
 Open Esc > Options > AddOns > GatherGlow and use Enable GatherGlow.
 It starts enabled and remembers your choice. Turn it off before uninstalling
 so it can restore any Interact Key settings it changed.
-Use Alert volume in the same panel to adjust both herb and ore sounds from
+On Retail and Forever, use Alert volume to adjust both herb and ore sounds from
 0% to 100% in 5% steps. The default is 100%. At 0%, gathering alerts are muted
 while the markers keep working. The chosen volume is saved. Changing it does
 not play a preview or repeat the current node's alert; listen at the next node.
 It affects GatherGlow's alerts without changing the game's audio settings.
+On Classic, use Gathering sounds to turn the alerts on or off. Their volume
+follows the game sound settings. Skinning stays silent on every client.
 Use Marker size in the same panel to resize herb, ore and skinning markers
 from 75% to 175% in 5% steps. The default is 100%. Icons, glows and range flashes
 resize together, apply immediately and remember your choice. Minimap pins keep
@@ -29,7 +47,7 @@ and a resource icon. Choices are saved and update the displayed icons as you
 change them.
 Each dropdown also has None. For herbs, ore, and skinning, None hides the whole
 GatherGlow marker and glow, including its range flash. Herb and ore sounds
-still follow Alert volume. Skinning stays silent. For fishing, None hides the
+still follow your sound setting. Skinning stays silent. For fishing, None hides the
 saved minimap pins and their tooltips. Choose another icon to show it again.
 For herbs and ore, None hides only the world marker. Their saved minimap pins
 use the default GatherGlow leaf or crystal and follow Show minimap pins.
@@ -37,7 +55,7 @@ WoW's own icons are controlled by the game's settings; None only affects
 GatherGlow. The existing master toggle still controls the addon as a whole.
 
 WoW interaction icons
-Use Hide WoW interaction icons in the same options panel to hide the game's
+When available, use Hide WoW interaction icons to hide the game's
 Interact Key icons as a group, including vendors, NPCs, furniture, corpse
 prompts, herbs and ore. It is off by default and does not hide nameplates or
 minimap tracking. GatherGlow's own markers and sounds keep their settings.
@@ -72,8 +90,8 @@ The same node can chime again after it has been out of view for 25 seconds.
 During combat, the addon waits and only chimes if WoW still detects the node
 as the current gathering target after the fight. Skinning is silent.
 
-The marker flashes once and holds steady when the target comes within Interact
-Key range. It resumes pulsing if you move out of reach.
+On Retail and Forever, the marker flashes once and holds steady when WoW
+reports the target in range. On Classic the marker keeps pulsing.
 
 On the minimap
 Herb and ore spots are learned after successful gathering with loot confirmation.
@@ -92,22 +110,32 @@ the pins while keeping world markers and sounds. New herb and ore spots still
 save while GatherGlow is enabled. The master toggle stops recording and hides
 the pins without deleting saved spots. Marker size changes world markers only.
 
-Faint blue fish mark 337 known fishing spots across 17 Azeroth zones, including
-fishable wreckage and debris. Hover a saved pin to see:
+Faint blue fish mark known fishing spots in the regions listed above.
+Hover a saved pin to see
 Known fishing spot—may be empty
 These pins mark possible locations, not confirmed active pools. Check the water
 for an active pool when you get there. Native minimap tooltips take priority.
-The included locations do not cover Forever's new zones.
+Classic estimates pin scale from minimap zoom. Indoor locations may be less
+precise. See PoolData-LICENSE.txt and PoolDataExpansion-LICENSE.txt for credits.
 
 Using saved gathering spots
-1. Use /reload after updating from 0.1.32 or 0.1.33. Restart WoW for a new
-   installation or an upgrade from 0.1.31 or earlier.
+1. Start the game with GatherGlow enabled on a character with Herbalism or Mining.
 2. Gather and loot a herb or ore node with GatherGlow enabled.
 3. Move away and check its faint minimap pin. It marks a known spot that may
    be empty, not an active spawn.
 4. Turn Show minimap pins off to hide all GatherGlow pins, then back on.
    World markers and sounds keep working while pins are off.
 5. Reload or log back in and check that the learned spot is remembered.
+
+Changes in 0.1.35
+- One download now supports Retail 12.1.7 and Forever 1.60.1.
+- Added Retail profession checks and gathering spells for alerts and pins.
+- Added 128 known fishing spots in Outland and Northrend for Retail.
+  Forever keeps its 337 locations across 17 original Azeroth zones.
+- Each client has separate settings and saved spots. Existing Forever
+  settings and learned spots carry over.
+- Classic support is experimental and still needs in-game testing.
+- Restart WoW after installing or updating.
 
 Changes in 0.1.34
 - Keeps original WoW interaction settings through temporary read failures.

@@ -1,0 +1,14 @@
+## Interface: 120107
+## Title: GatherGlow
+## Notes: Gathering markers, herb and ore alerts, and known spot pins for Retail.
+## Version: 0.1.35
+## SavedVariables: GatherGlowDB
+
+PoolDataTBC.lua
+PoolDataModern.lua
+Icons.lua
+Glow.lua
+Spots.lua
+Fishing.lua
+NativeIcons.lua
+Core.lua

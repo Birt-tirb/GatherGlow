@@ -1,5 +1,6 @@
 local _, addon = ...
 
+local issecretvalue = issecretvalue or function() return false end
 local iconSetting = "SoftTargetIconInteract"
 local hidden
 local pending = false
@@ -7,20 +8,46 @@ local writing
 local deferredWrites = {}
 
 local function ReadSetting()
-    local value = C_CVar.GetCVar(iconSetting)
-    if issecretvalue(value) or type(value) ~= "string" or not tonumber(value) then
+    local ok, value = pcall(C_CVar.GetCVar, iconSetting)
+    if not ok or issecretvalue(value) or type(value) ~= "string" or not tonumber(value) then
         return nil
     end
     return value
 end
 
+local function CanChangeSetting()
+    if not C_CVar.GetCVarInfo then return true end
+    local ok, current, _, _, _, locked, _, readOnly = pcall(C_CVar.GetCVarInfo, iconSetting)
+    return ok and not issecretvalue(current) and current ~= nil
+        and not issecretvalue(locked) and not locked and not issecretvalue(readOnly) and not readOnly
+end
+
+-- Don't take ownership if we cannot observe the player's subsequent edits.
+local events = CreateFrame("Frame")
+local function SupportsIcons()
+    if not (C_CVar and C_CVar.GetCVar and C_CVar.SetCVar and InCombatLockdown) then return false end
+    if C_EventUtils and C_EventUtils.IsEventValid and not C_EventUtils.IsEventValid("CVAR_UPDATE") then
+        return false
+    end
+    local ok, registered = pcall(events.RegisterEvent, events, "CVAR_UPDATE")
+    return ok and registered ~= false and ReadSetting() ~= nil and CanChangeSetting()
+end
+
+addon.HasNativeIcons = SupportsIcons()
+if not addon.HasNativeIcons then
+    function addon.SetBlizzardIconsHidden() end
+    return
+end
+
 local function WriteSetting(value, previous)
+    if InCombatLockdown() or not CanChangeSetting() then return previous end
     local change = { requested = tonumber(value) }
     writing = change
-    C_CVar.SetCVar(iconSetting, value)
+    local ok, success = pcall(C_CVar.SetCVar, iconSetting, value)
     writing = nil
     local applied = ReadSetting()
-    if not change.notified and (not applied or tonumber(applied) ~= tonumber(previous)) then
+    if ok and not issecretvalue(success) and success ~= false and not change.notified
+        and (not applied or tonumber(applied) ~= tonumber(previous)) then
         -- Normally synchronous, but an acknowledgement may arrive after a later
         -- toggle. Remember both the request and the value accepted by the client.
         change.applied = tonumber(applied)
@@ -125,8 +152,6 @@ function addon.SetBlizzardIconsHidden(value)
     Apply()
 end
 
-local events = CreateFrame("Frame")
-events:RegisterEvent("CVAR_UPDATE")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("PLAYER_LOGOUT")
 events:SetScript("OnEvent", function(_, event, name, value)

@@ -1,13 +1,27 @@
 local addonName, addon = ...
+local issecretvalue = issecretvalue or function() return false end
 
 local settingsLayout
 local loggedIn = false
 local professionSkills = { herb = 182, ore = 186, skinning = 393, fishing = 356 }
+local skillKinds = {}
+for kind, id in pairs(professionSkills) do skillKinds[id] = kind end
+-- Era and Anniversary have skill headers that can be collapsed. Check the
+-- character's learned spells without opening headers or changing tracking.
+local classicSpells = {
+    herb = { 2383, 2366, 2368, 3570, 11993, 28695, 50300 },
+    ore = { 2580, 2575, 2576, 3564, 10248, 29354, 50310 },
+    skinning = { 8613, 8617, 8618, 10768, 32678, 50305 },
+    fishing = { 7620, 7731, 7732, 18248, 33095, 51294 },
+}
 local learnedProfessions = {}
 local defaultAlertVolume = 100
 local defaultMarkerSize = 100
 
 function addon.GetAlertVolume()
+    if addon.HasAlertVolume == false and addon.db and type(addon.db.gatheringSounds) == "boolean" then
+        return addon.db.gatheringSounds and 100 or 0
+    end
     local volume = addon.db and addon.db.alertVolume
     if issecretvalue(volume) or type(volume) ~= "number" or volume ~= volume
         or volume == math.huge or volume == -math.huge then
@@ -29,17 +43,81 @@ function addon.GetMarkerScale()
     return GetMarkerSize() / 100
 end
 
+local function PositiveNumber(value)
+    return not issecretvalue(value) and type(value) == "number" and value > 0 and value < math.huge
+end
+
+local function ReadProfessionBook()
+    -- Slots are sparse. A character can know Fishing without any primary skills.
+    local slots = { GetProfessions() }
+    for slot = 1, 6 do
+        local index = slots[slot]
+        if PositiveNumber(index) then
+            local _, _, rank, _, _, _, id = GetProfessionInfo(index)
+            if PositiveNumber(id) and PositiveNumber(rank) then
+                local kind = skillKinds[id]
+                -- An expansion-specific skill line can belong to a gathering profession.
+                if not kind and C_TradeSkillUI and C_TradeSkillUI.GetProfessionInfoBySkillLineID then
+                    local info = C_TradeSkillUI.GetProfessionInfoBySkillLineID(id)
+                    if not issecretvalue(info) and type(info) == "table" and PositiveNumber(info.parentProfessionID) then
+                        kind = skillKinds[info.parentProfessionID]
+                    end
+                end
+                if kind then learnedProfessions[kind] = true end
+            end
+        end
+    end
+end
+
+local function ReadClassicSkills()
+    -- Read localized skill names in visible rows. Never expand the player's
+    -- skill headers. The spell book also works when a header is closed.
+    if GetNumSkillLines and GetSkillLineInfo and C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillDisplayName then
+        local byName = {}
+        for kind, id in pairs(professionSkills) do
+            local name = C_TradeSkillUI.GetTradeSkillDisplayName(id)
+            if not issecretvalue(name) and type(name) == "string" and name ~= "" then
+                byName[name] = kind
+            end
+        end
+        local count = GetNumSkillLines()
+        if PositiveNumber(count) then
+            for index = 1, count do
+                local name, header, _, rank = GetSkillLineInfo(index)
+                if not issecretvalue(header) and not header and not issecretvalue(name)
+                    and byName[name] and PositiveNumber(rank) then
+                    learnedProfessions[byName[name]] = true
+                end
+            end
+        end
+    end
+    local known = C_SpellBook and (C_SpellBook.IsSpellKnownOrInSpellBook or C_SpellBook.IsSpellKnown)
+        or IsPlayerSpell or IsSpellKnown
+    if not known then return end
+    for kind, spells in pairs(classicSpells) do
+        for _, id in ipairs(spells) do
+            local result = known(id)
+            if not issecretvalue(result) and result == true then
+                learnedProfessions[kind] = true
+                break
+            end
+        end
+    end
+end
+
 local function RefreshProfessions()
-    for kind, skillID in pairs(professionSkills) do
-        local info
-        if C_SkillInfo and C_SkillInfo.GetSkillLineInfoByID then
-            info = C_SkillInfo.GetSkillLineInfoByID(skillID)
-        end
-        local rank
-        if not issecretvalue(info) and type(info) == "table" then
-            rank = info.rank
-        end
-        learnedProfessions[kind] = not issecretvalue(rank) and type(rank) == "number" and rank > 0
+    local skillByID = C_SkillInfo and C_SkillInfo.GetSkillLineInfoByID
+    for kind, id in pairs(professionSkills) do
+        local info = skillByID and skillByID(id)
+        learnedProfessions[kind] = not issecretvalue(info) and type(info) == "table" and PositiveNumber(info.rank)
+    end
+    if GetProfessions and GetProfessionInfo then
+        ReadProfessionBook()
+    end
+    if not skillByID and (not GetProfessions or not GetProfessionInfo
+        or (WOW_PROJECT_ID and (WOW_PROJECT_ID == WOW_PROJECT_CLASSIC
+            or WOW_PROJECT_ID == WOW_PROJECT_BURNING_CRUSADE_CLASSIC))) then
+        ReadClassicSkills()
     end
 end
 
@@ -48,7 +126,8 @@ function addon.HasProfession(kind)
 end
 
 local function RefreshSettings()
-    if settingsLayout and SettingsPanel:GetCurrentLayout() == settingsLayout then
+    if settingsLayout and SettingsPanel and SettingsPanel.GetCurrentLayout and SettingsInbound
+        and SettingsInbound.RepairDisplay and SettingsPanel:GetCurrentLayout() == settingsLayout then
         SettingsInbound.RepairDisplay()
     end
 end
@@ -67,7 +146,7 @@ local function ApplyEnabled(enabled)
     addon.SetGlowEnabled(enabled and gathering)
     addon.SetSpotRecordingEnabled(enabled and (addon.HasProfession("herb") or addon.HasProfession("ore")))
     ApplyMinimap(enabled)
-    addon.SetBlizzardIconsHidden(enabled and addon.db.hideBlizzardIcons)
+    addon.SetBlizzardIconsHidden(enabled and addon.HasNativeIcons ~= false and addon.db.hideBlizzardIcons)
     addon.RefreshGlow()
     RefreshSettings()
 end
@@ -109,7 +188,11 @@ events:SetScript("OnEvent", function(self, event, argument)
         GatherGlowDB.showMinimapPins = true
     end
     addon.db = GatherGlowDB
-    addon.db.alertVolume = addon.GetAlertVolume()
+    if addon.HasAlertVolume == false then
+        addon.db.gatheringSounds = addon.GetAlertVolume() > 0
+    else
+        addon.db.alertVolume = addon.GetAlertVolume()
+    end
     addon.db.markerSize = GetMarkerSize()
     RefreshProfessions()
     for _, definition in ipairs(addon.IconSettings) do
@@ -141,28 +224,40 @@ events:SetScript("OnEvent", function(self, event, argument)
     minimapInitializer:SetParentInitializer(enableInitializer, function()
         return addon.db.enabled
     end)
-    local nativeIconSetting = Settings.RegisterAddOnSetting(
-        category, "GATHERGLOW_HIDE_BLIZZARD_ICONS", "hideBlizzardIcons", addon.db,
-        Settings.VarType.Boolean, "Hide WoW interaction icons", false
-    )
-    nativeIconSetting:SetValueChangedCallback(function(_, hide)
-        addon.SetBlizzardIconsHidden(addon.db.enabled and hide)
-    end)
-    local nativeIconInitializer = Settings.CreateCheckbox(category, nativeIconSetting,
-        "Hide WoW's Interact Key icons for NPCs, vendors, furniture, corpses, herbs and ore while GatherGlow is enabled. GatherGlow's markers and sounds are unaffected. Your previous WoW setting is restored when this option or GatherGlow is turned off. Changes wait until combat ends. Move away and back if an existing icon remains visible.")
-    nativeIconInitializer:SetParentInitializer(enableInitializer, function()
-        return addon.db.enabled
-    end)
-    local volumeSetting = Settings.RegisterAddOnSetting(
-        category, "GATHERGLOW_ALERT_VOLUME", "alertVolume", addon.db,
-        Settings.VarType.Number, "Alert volume", defaultAlertVolume
-    )
-    local volumeOptions = Settings.CreateSliderOptions(0, 100, 5)
-    volumeOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
-        return string.format("%d%%", value)
-    end)
-    local volumeInitializer = Settings.CreateSlider(category, volumeSetting, volumeOptions,
-        "Volume of herb and ore alerts. Set to 0% to mute alerts while keeping the markers. Skinning stays silent.")
+    if addon.HasNativeIcons ~= false then
+        local nativeIconSetting = Settings.RegisterAddOnSetting(
+            category, "GATHERGLOW_HIDE_BLIZZARD_ICONS", "hideBlizzardIcons", addon.db,
+            Settings.VarType.Boolean, "Hide WoW interaction icons", false
+        )
+        nativeIconSetting:SetValueChangedCallback(function(_, hide)
+            addon.SetBlizzardIconsHidden(addon.db.enabled and hide)
+        end)
+        local nativeIconInitializer = Settings.CreateCheckbox(category, nativeIconSetting,
+            "Hide WoW's Interact Key icons for NPCs, vendors, furniture, corpses, herbs and ore while GatherGlow is enabled. GatherGlow's markers and sounds are unaffected. Your previous WoW setting is restored when this option or GatherGlow is turned off. Changes wait until combat ends. Move away and back if an existing icon remains visible.")
+        nativeIconInitializer:SetParentInitializer(enableInitializer, function()
+            return addon.db.enabled
+        end)
+    end
+    local volumeInitializer
+    if addon.HasAlertVolume == false then
+        local sounds = Settings.RegisterAddOnSetting(
+            category, "GATHERGLOW_SOUNDS", "gatheringSounds", addon.db,
+            Settings.VarType.Boolean, "Gathering sounds", true
+        )
+        volumeInitializer = Settings.CreateCheckbox(category, sounds,
+            "Play herb and ore alerts at the game's sound effects volume. Skinning stays silent.")
+    else
+        local volumeSetting = Settings.RegisterAddOnSetting(
+            category, "GATHERGLOW_ALERT_VOLUME", "alertVolume", addon.db,
+            Settings.VarType.Number, "Alert volume", defaultAlertVolume
+        )
+        local volumeOptions = Settings.CreateSliderOptions(0, 100, 5)
+        volumeOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
+            return string.format("%d%%", value)
+        end)
+        volumeInitializer = Settings.CreateSlider(category, volumeSetting, volumeOptions,
+            "Volume of herb and ore alerts. Set to 0% to mute alerts while keeping the markers. Skinning stays silent.")
+    end
     volumeInitializer:SetParentInitializer(enableInitializer, function()
         return addon.db.enabled
     end)
@@ -177,8 +272,10 @@ events:SetScript("OnEvent", function(self, event, argument)
     sizeOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
         return string.format("%d%%", value)
     end)
-    local sizeInitializer = Settings.CreateSlider(category, sizeSetting, sizeOptions,
-        "Size of herb, ore and skinning markers, including their glow and range flash. Fishing pins keep their usual size.")
+    local sizeTooltip = addon.HasRangeFlash == false
+        and "Size of herb, ore and skinning markers and their glow. Fishing pins keep their usual size."
+        or "Size of herb, ore and skinning markers, including their glow and range flash. Fishing pins keep their usual size."
+    local sizeInitializer = Settings.CreateSlider(category, sizeSetting, sizeOptions, sizeTooltip)
     sizeInitializer:SetParentInitializer(enableInitializer, function()
         return addon.db.enabled
     end)
@@ -202,7 +299,11 @@ events:SetScript("OnEvent", function(self, event, argument)
             end
             return options:GetData()
         end
-        local initializer = Settings.CreateDropdown(category, iconSetting, GetOptions, definition.tooltip)
+        local tooltip = definition.tooltip
+        if addon.HasAlertVolume == false then
+            tooltip = tooltip:gsub("Alert volume", "Gathering sounds")
+        end
+        local initializer = Settings.CreateDropdown(category, iconSetting, GetOptions, tooltip)
         initializer:SetParentInitializer(enableInitializer, function()
             return addon.db.enabled
         end)

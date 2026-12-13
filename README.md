@@ -1,51 +1,69 @@
 # GatherGlow
 
-GatherGlow highlights nearby gathering targets in **World of Warcraft: Forever 1.60.1**. One master switch in **Esc > Options > AddOns > GatherGlow** controls the markers, sounds, spot recording and minimap pins. The separate **Show minimap pins** checkbox lets you hide pins while keeping the other features on. Four dropdowns let you pick built-in icons for herbs, ore, skinning, and fishing pins. Choices are saved and update the displayed icons as you change them.
+**GatherGlow 0.1.35** supports **WoW Retail 12.1.7** and **WoW Forever 1.60.1** in one download. [Download the release ZIP](https://github.com/Birt-tirb/GatherGlow/releases/download/v0.1.35/GatherGlow-0.1.35.zip) and install it in each client you play.
 
-The **Alert volume** slider in the same panel controls both herb and ore sounds from 0% to 100% in 5% steps. It defaults to 100% and remembers your choice. At 0%, alerts are muted while markers keep working. Changing the slider plays no preview and does not repeat a node's alert; the next eligible encounter uses the new volume. Game audio settings are unchanged, and skinning stays silent.
-
-The **Marker size** slider changes herb, ore and skinning markers from **75% to 175%** in 5% steps, with **100%** as the default. The icon, glow and range flash resize together, apply immediately and remember your choice. Minimap pins keep their usual size. The existing Enable GatherGlow switch controls the markers at every size.
-
-Each icon dropdown also includes **None**. For herbs, ore, and skinning, this hides GatherGlow's entire world marker, glow, and range flash. Herb and ore minimap pins follow **Show minimap pins**; when their icon choice is **None**, pins use the default GatherGlow leaf or crystal. Herb and ore sounds continue to follow **Alert volume**; skinning stays silent. For fishing, **None** hides the saved minimap pins and their tooltips. Choose another icon to show the world marker or fishing pins again. The saved None choice only affects GatherGlow's visuals.
-
-## Saved gathering spots
-
-GatherGlow automatically remembers herb and ore spots after you successfully gather and open their loot. Faint minimap pins use your chosen herb and ore icons and show **Known herb spot—may be empty** or **Known ore spot—may be empty** on hover. Repeat gathers of the same type within 10 yards merge into one spot. At 10,000 learned spots across the account, GatherGlow keeps existing spots and stops adding new ones.
-
-Spots are learned from your gathers, using your location within gathering range; they are approximate possible locations rather than live spawn detection. They are saved for future visits and shared by characters on this account, with pins shown only for the current character's learned professions. Skinning is not recorded.
-
-The separate **Show minimap pins** checkbox under **Esc > Options > AddOns > GatherGlow** controls all GatherGlow minimap pins, including fishing. It starts on. Turn it off to hide the pins while keeping world markers and sounds; new herb and ore spots continue to be saved while GatherGlow is enabled. Turning **Enable GatherGlow** off stops recording and hides the pins without deleting your saved spots. The world **Marker size** slider does not resize minimap pins.
-
-The optional **Hide WoW interaction icons** checkbox in the same panel hides WoW's Interact Key icons as a group, including vendors, NPCs, furniture, corpse prompts, herbs and ore. It is **off by default** and leaves nameplates and minimap tracking alone. GatherGlow's own markers and sounds keep their existing settings. Your previous WoW setting is restored when you untick it or disable GatherGlow. Changes wait until combat ends. If an existing icon remains visible, move away and back so WoW refreshes the interaction target.
-
-Markers and sounds follow the professions this character has learned: herbs need Herbalism, ore needs Mining, corpses need Skinning, and saved fishing pins need Fishing. This updates when a profession is learned or unlearned. Having the profession is enough; markers are not filtered by the node's required skill level.
-
-- The default icons are a green leaf for herbs, an icy-blue crystal for ore, and an amber hide for corpses ready to skin. The marker pulses as you approach and flashes once when the target comes within Interact Key range.
-- Skinning uses one silent marker on the corpse WoW selects for your Interact Key, with your selected skinnable corpse as a fallback when its nameplate is available.
-- Herbs chime and ore plays an anvil strike once per encounter. During combat the cue waits until WoW can still detect a gathering target after the fight. Skinning is silent.
-- Faint blue fish on the minimap mark 337 known fishing pool and wreckage locations across 17 established Azeroth zones. Hover a pin for "Known fishing spot—may be empty". Native minimap tooltips take priority. Pins indicate saved locations. A pool may be empty when you arrive.
-
-GatherGlow follows the gathering target WoW selects for your Interact Key. With a skinning icon selected on a character who knows Skinning, it temporarily requests an Interact Key nameplate for a dead creature and restores the previous setting when you move away. Changes wait until combat ends when necessary.
-
-For the amber hides to appear, learn Skinning and enable **Enemy Unit Nameplate** under **Esc > Options > Gameplay > Nameplates** so WoW can provide corpse nameplates. Hover the **Skinning setup** note in GatherGlow's options for these instructions; the note is always available.
+GatherGlow marks the gathering target WoW selects for the Interact Key. A green leaf marks herbs, a blue crystal marks ore, and an amber hide marks skinnable corpses. Each character sees only the professions they know.
 
 ## Install
 
-Use the [CurseForge project](https://www.curseforge.com/wow/addons/gatherglow) or download this repository as a ZIP. If you are installing the source, extract it and rename the extracted folder to `GatherGlow`. Put that folder in `World of Warcraft/_forever_/Interface/AddOns` so that `GatherGlow_Camelot.toc` is directly inside it. Restart WoW to load the addon and its icon textures.
+Extract the entire `GatherGlow` folder into the chosen client's `Interface/AddOns` folder. For example, Retail uses `World of Warcraft/_retail_/Interface/AddOns/GatherGlow` and Forever uses `World of Warcraft/_forever_/Interface/AddOns/GatherGlow`. Keep the six `.toc` files directly in that folder. Each client picks its own file and stores settings and spots independently.
 
-Turn GatherGlow off before uninstalling so it can restore any Interact Key settings it changed.
+Start the game and enable GatherGlow in the AddOns list. Open **Esc > Options > AddOns > GatherGlow**. Turn the addon off in this panel before uninstalling so it can restore its temporary interaction settings.
 
-## Icon source
+## Client coverage
 
-The four TGA textures ship with the addon. The Python scripts in [tools](tools) regenerate them with Pillow. Install Pillow with `python -m pip install Pillow`, then run the script for the icon you want to rebuild.
+Retail and Forever have been tested in game. All Classic variants below are experimental and have only been checked in simulations.
 
-## License and credits
+| Client | Build targeted | Included fishing spots |
+| --- | --- | --- |
+| Retail | 12.1.7 | 128 across Outland and Northrend |
+| Forever | 1.60.1 | 337 across 17 original Azeroth zones |
+| Classic Era, including Hardcore and seasonal realms using the Era client | 1.15.9 | 337 across 17 original Azeroth zones |
+| Burning Crusade Classic Anniversary | 2.5.6 | 439 across original Azeroth and Outland |
+| Titan Reforged | 3.80.2 | 465 across original Azeroth, Outland and Northrend |
+| Mists of Pandaria Classic | 5.5.4 | 128 across Outland and Northrend |
 
-GatherGlow's original code, documentation, and artwork are available under the [MIT License](LICENSE).
+A world marker needs a nameplate. WoW controls which target is available and how far away it can be detected. On Retail and Forever, the marker flashes once when WoW confirms the target is in range. On Classic it continues pulsing. Classic minimap placement uses zoom levels and can be approximate indoors.
 
-The fishing locations are adapted from Wuild's GatherLite Forever database. See [the fishing data notice](PoolData-LICENSE.txt) for provenance and the accompanying license notice.
+## Controls
+
+- **Enable GatherGlow** controls world markers, sounds, spot recording and minimap pins.
+- **Show minimap pins** hides or shows the pins independently. GatherGlow keeps learning spots while the master switch is on.
+- **Marker size** scales world markers and their effects from 75% to 175%. Minimap pins keep their usual size.
+- **Alert volume** sets herb and ore volume from 0% to 100% on Retail and Forever. On Classic, **Gathering sounds** turns both alerts on or off at the game's normal volume.
+- **Hide WoW interaction icons**, where available, affects WoW's own icons for NPCs, vendors, furniture and gathering targets together. The default is off. Untick it or turn GatherGlow off to restore the previous setting. Changes wait until combat ends.
+- Four icon menus let you choose built-in artwork. **None** hides the selected world marker. Herb and ore sounds still work and saved spots use the default leaf or crystal. For fishing, **None** hides the fish pins.
+
+## What to expect
+
+Herbs chime and ore plays an anvil strike once per encounter. A readable interaction cursor can trigger a cue before a nameplate appears. Combat delays the cue until WoW still detects the node after the fight. A node can chime again after 25 seconds out of view.
+
+Skinning stays silent. Enable **Enemy Unit Nameplate** under **Gameplay > Nameplates** and loot the corpse. GatherGlow shows one hide, using the selected corpse as a fallback when its nameplate and skinning information are available. It temporarily requests a corpse interaction nameplate if a skinning icon is selected, then restores the previous setting when you move away.
+
+GatherGlow learns approximate herb and ore locations after a successful gather with loot confirmation. Repeat gathers of the same type within 10 yards merge. Characters on the same account and client share up to 10,000 learned spots. At the limit, existing records stay and new spots stop saving. Skinning locations are never recorded.
+
+Faint minimap pins mark possible locations that may be empty. Herb and ore pins come from your own gathers. The fishing catalogue is partial and covers only the areas listed above. Blue fish include known fishing pools and some wreckage. Native minimap tooltips take priority.
+
+## Icon source and credits
+
+The four TGA textures ship with the addon. The Python scripts in [tools](tools) regenerate them with Pillow.
+
+GatherGlow's original code, documentation and artwork use the [MIT License](LICENSE). The fishing data comes from GatherLite and Extreme FishingKit. See the [Azeroth data notice](PoolData-LICENSE.txt) and [expansion data notice](PoolDataExpansion-LICENSE.txt) for attribution and licensing.
 
 ## Changelog
+
+### 0.1.35
+
+- Added support for **Retail 12.1.7** alongside **Forever 1.60.1** in one download. WoW loads the right files for your client.
+- GatherGlow recognises Retail gathering professions and spells. Herb and ore alerts, silent skinning markers and learned minimap pins follow the professions your character knows.
+- Retail includes **128 known fishing spots** in Outland and Northrend. Forever keeps its 337 locations across 17 original Azeroth zones. Faint pins mark places that may be empty.
+- Each client keeps its own settings and learned spots. Your existing Forever settings and spots carry over.
+
+**Classic compatibility is experimental.** Classic clients passed simulated checks and still need in-game testing.
+
+**Installation**
+
+Restart WoW after installing or updating. Open **Esc > Options > AddOns > GatherGlow** to adjust your markers, sounds and pins.
 
 ### 0.1.34
 

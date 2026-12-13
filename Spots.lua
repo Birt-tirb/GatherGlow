@@ -6,9 +6,24 @@ local MAX_SPOTS = 10000
 local MAX_CAST_SECONDS = 30
 local LOOT_GRACE_SECONDS = 1
 local MAX_COORDINATE = 1000000
+-- Gathering casts, excluding the separate trainer spells. In particular,
+-- recent Retail mining spells can have expansion-specific localized names.
 local spellKinds = {
+    -- Classic ranks through Pandaria, then Draenor and Legion.
     [2366] = "herb", [2368] = "herb", [3570] = "herb", [11993] = "herb",
+    [28695] = "herb", [50300] = "herb", [74519] = "herb", [110413] = "herb",
+    [158745] = "herb", [195114] = "herb",
     [2575] = "ore", [2576] = "ore", [3564] = "ore", [10248] = "ore",
+    [29354] = "ore", [50310] = "ore", [74517] = "ore", [102161] = "ore",
+    [158754] = "ore", [195122] = "ore",
+    -- Retail's split skill lines, including both factions in Battle for Azeroth.
+    [265819] = "herb", [265821] = "herb", [265823] = "herb", [265825] = "herb",
+    [265827] = "herb", [265829] = "herb", [265834] = "herb", [265831] = "herb", [265835] = "herb",
+    [265837] = "ore", [265839] = "ore", [265841] = "ore", [265843] = "ore",
+    [265845] = "ore", [265847] = "ore", [265849] = "ore", [265851] = "ore", [265853] = "ore",
+    -- Shadowlands, Dragon Isles, Khaz Algar and Midnight.
+    [309780] = "herb", [366252] = "herb", [441327] = "herb", [471009] = "herb",
+    [309835] = "ore", [366260] = "ore", [423341] = "ore", [471013] = "ore",
 }
 local roots = { herb = 2366, ore = 2575 }
 local events, enabled, pending
@@ -152,15 +167,16 @@ function addon.GetGatherSpotsInRange(continent, minimumNorth, maximumNorth)
 end
 
 local function spellName(spellID)
-    if not C_Spell or not C_Spell.GetSpellName then return end
-    local name = C_Spell.GetSpellName(spellID)
+    local getName = C_Spell and C_Spell.GetSpellName or GetSpellInfo
+    if not getName then return end
+    local name = getName(spellID)
     if readable(name) and type(name) == "string" and name ~= "" then return name end
 end
 
 local function gatherKind(spellID)
     if not integer(spellID, 1, 100000000) then return end
     if spellKinds[spellID] then return spellKinds[spellID] end
-    -- Forever's additional profession ranks share the localized root name.
+    -- Other ranks, including Forever's, can share the localized root name.
     -- Resolve lazily; unavailable spell data simply skips this attempt.
     local name = spellName(spellID)
     if not name then return end
@@ -266,8 +282,8 @@ local function onEvent(_, event, unit, argument, spellID, sentSpellID)
     if pending and currentTime - pending.started > MAX_CAST_SECONDS then pending = nil end
     if event == "LOOT_OPENED" then
         if not pending then return end
-        -- LOOT_OPENED's arguments are autoLoot, isFromItem. Support either
-        -- event order, but only this in-flight gathering cast may consume it.
+        -- Classic supplies only autoLoot. Retail and Forever add isFromItem.
+        -- A matching success is still required in either event order.
         if pending.succeeded and currentTime - pending.succeeded > LOOT_GRACE_SECONDS then
             pending = nil
             return
@@ -316,8 +332,14 @@ function addon.SetSpotRecordingEnabled(value)
         events:SetScript("OnEvent", onEvent)
     end
     for _, event in ipairs({ "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED",
-        "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_FAILED_QUIET", "UNIT_SPELLCAST_INTERRUPTED",
-        "LOOT_OPENED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
+        "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_FAILED_QUIET", "UNIT_SPELLCAST_INTERRUPTED" }) do
+        if events.RegisterUnitEvent then
+            events:RegisterUnitEvent(event, "player")
+        else
+            events:RegisterEvent(event)
+        end
+    end
+    for _, event in ipairs({ "LOOT_OPENED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
         events:RegisterEvent(event)
     end
 end

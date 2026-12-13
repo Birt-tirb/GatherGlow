@@ -1,5 +1,27 @@
 local _, addon = ...
 
+local issecretvalue = issecretvalue or function() return false end
+local InCombatLockdown = InCombatLockdown or function() return true end
+addon.HasAlertVolume = type(C_Sound and C_Sound.PlaySoundWithOptions) == "function"
+addon.HasRangeFlash = type(UnitIsInInteractRange) == "function"
+
+-- Some client branches omit these APIs or reject a particular unit or asset.
+-- Keep the first return intact, including false and restricted values.
+local function TryRead(func, ...)
+    if type(func) == "function" then
+        local ok, value = pcall(func, ...)
+        if ok then return value end
+    end
+    return nil
+end
+
+-- On Retail, access to a table's contents can be restricted independently
+-- of the table reference returned by the API.
+local function IsReadableTable(value)
+    return not issecretvalue(value) and type(value) == "table"
+        and (not canaccesstable or canaccesstable(value))
+end
+
 local interactUnit = "softinteract"
 local refreshInterval = 0.15
 local flareTexture = "Interface\\Cooldown\\star4"
@@ -22,6 +44,37 @@ local gatheringChimes = {
     herb = 316447, -- Chime Ascending
     ore = 316528, -- Anvil Strike
 }
+local fallbackChimes = {
+    herb = SOUNDKIT and SOUNDKIT.MAP_PING,
+    ore = SOUNDKIT and SOUNDKIT.ITEM_REPAIR,
+}
+
+local function PlayGatheringSound(kind, volume)
+    local sound = gatheringChimes[kind]
+    if addon.HasAlertVolume then
+        pcall(C_Sound.PlaySoundWithOptions, { soundKitID = sound, volumeOverride = volume / 100 })
+        return
+    end
+    -- Classic's positional API uses the player's normal sound level. Some
+    -- builds may lack a sound kit even when they have the playback API.
+    local positional = C_Sound and C_Sound.PlaySound
+    local play = positional or PlaySound
+    if type(play) ~= "function" then return end
+    local fallback = fallbackChimes[kind]
+    local count = TryRead(GetSoundEntryCount, sound)
+    if fallback and not issecretvalue(count) and count == 0 then
+        pcall(play, fallback)
+        return
+    end
+    local ok, played = pcall(play, sound)
+    if not fallback or issecretvalue(played) then return end
+    -- C_Sound returns a success boolean or nothing. A legacy global can
+    -- return nothing even on success, so never replay it solely for nil.
+    if not ok or played == false or (positional and played == nil) then
+        pcall(play, fallback)
+    end
+end
+
 local encounterGrace = 25
 local chimeEncounters = {}
 local recentChimeEncounter
@@ -33,8 +86,9 @@ local rangeSetting = "SoftTargetInteractRange"
 local objectRangeSetting = "nameplateGameObjectMaxDistance"
 local inRangeSetting = "SoftTargetInteractOnlyInRange"
 local arcSetting = "SoftTargetInteractArc"
+local interactFlags = Enum and Enum.SoftTargetEnableFlags and Enum.SoftTargetEnableFlags.Any
 local requiredValues = {
-    [interactSetting] = tostring(Enum.SoftTargetEnableFlags.Any),
+    [interactSetting] = interactFlags and tostring(interactFlags),
     [objectSetting] = "1",
     [corpseSetting] = "1",
     [rangeSetting] = "60",
@@ -50,6 +104,22 @@ for name in pairs(requiredValues) do
 end
 
 local events = CreateFrame("Frame")
+local function RegisterOptionalEvent(name)
+    if C_EventUtils and C_EventUtils.IsEventValid and not C_EventUtils.IsEventValid(name) then
+        return false
+    end
+    local ok, registered = pcall(events.RegisterEvent, events, name)
+    return ok and registered ~= false
+end
+local observeSettings = RegisterOptionalEvent("CVAR_UPDATE")
+local hasSoftEvent = RegisterOptionalEvent("PLAYER_SOFT_INTERACT_CHANGED")
+-- Reading an existing cursor or plate can still work on a partial API. Only
+-- request temporary settings when the client supports the whole target path.
+local canConfigure = hasSoftEvent and observeSettings and type(interactFlags) == "number"
+    and type(UnitIsGameObject) == "function" and type(SetUnitCursorTexture) == "function"
+    and C_NamePlate and (C_NamePlate.GetNamePlateForUnit or C_NamePlate.GetNamePlates)
+    and C_CVar and C_CVar.GetCVar and C_CVar.SetCVar
+
 local cursor = events:CreateTexture()
 cursor:Hide()
 
@@ -122,11 +192,22 @@ local function SettingNumber(value)
 end
 
 local function WriteSetting(name, value, previous)
+    if InCombatLockdown() then return previous, false end
+    if C_CVar.GetCVarInfo then
+        -- Secure CVars may be changed outside combat. Locked and read-only
+        -- settings must be left alone even outside combat.
+        local ok, current, _, _, _, locked, _, readOnly = pcall(C_CVar.GetCVarInfo, name)
+        if not ok or SettingNumber(current) ~= SettingNumber(previous) or issecretvalue(locked) or locked
+            or issecretvalue(readOnly) or readOnly then
+            return previous, false
+        end
+    end
     local change = { requested = SettingNumber(value) }
     writingSettings[name] = change
-    local success = C_CVar.SetCVar(name, value)
+    local ok, success = pcall(C_CVar.SetCVar, name, value)
     writingSettings[name] = nil
-    local applied = C_CVar.GetCVar(name)
+    if not ok or issecretvalue(success) then success = false end
+    local applied = TryRead(C_CVar.GetCVar, name)
     local appliedNumber = SettingNumber(applied)
     if not appliedNumber and change.notifiedValue then
         applied, appliedNumber = tostring(change.notifiedValue), change.notifiedValue
@@ -145,7 +226,7 @@ local function WriteSetting(name, value, previous)
 end
 
 local function ObserveSetting(name, value)
-    if enabled == nil or issecretvalue(name) or type(name) ~= "string" then
+    if not canConfigure or enabled == nil or issecretvalue(name) or type(name) ~= "string" then
         return
     end
     name = settingNames[name:lower()]
@@ -158,7 +239,7 @@ local function ObserveSetting(name, value)
         writing.notifiedValue = SettingNumber(value)
         return
     end
-    local currentNumber = SettingNumber(C_CVar.GetCVar(name))
+    local currentNumber = SettingNumber(TryRead(C_CVar.GetCVar, name))
     -- The payload preserves an intervening manual edit even when the user has
     -- already changed back before a delayed notification is delivered.
     local number = SettingNumber(value) or currentNumber
@@ -206,8 +287,11 @@ local function ApplySetting(name, previous)
     if manualSettings[name] then
         return true
     end
+    if name ~= interactSetting and not SettingNumber(TryRead(C_CVar.GetCVar, interactSetting)) then
+        return false, previous
+    end
     local desired = requiredValues[name]
-    local current = C_CVar.GetCVar(name)
+    local current = TryRead(C_CVar.GetCVar, name)
     local currentNumber = SettingNumber(current)
     local desiredNumber = tonumber(desired)
     if not currentNumber then
@@ -247,7 +331,7 @@ local function RestoreSetting(name)
         settings[name] = nil
         return true
     end
-    local current = C_CVar.GetCVar(name)
+    local current = TryRead(C_CVar.GetCVar, name)
     local currentNumber = SettingNumber(current)
     if not currentNumber then
         -- An unavailable read is not evidence that the player took control.
@@ -266,6 +350,7 @@ local function RestoreSetting(name)
 end
 
 local function RequestSetting(name, apply)
+    if not canConfigure then return end
     local retry = settingRetries[name]
     if retry and retry.apply ~= apply then retry = nil end
     local done, previous
@@ -316,11 +401,11 @@ local cursorNames = {
 for name, kind in pairs(cursorNames) do
     for _, prefix in ipairs({ "", "Unable" }) do
         local cursorName = prefix .. name
-        RegisterCursorFile(GetFileIDFromPath("Interface\\Cursor\\" .. cursorName .. ".blp"), kind)
+        RegisterCursorFile(TryRead(GetFileIDFromPath, "Interface\\Cursor\\" .. cursorName .. ".blp"), kind)
         local atlasSuffix = cursorName:lower() .. "_32"
         for _, atlasPrefix in ipairs({ "cursor_", "crosshair_" }) do
-            local info = C_Texture.GetAtlasInfo(atlasPrefix .. atlasSuffix)
-            if info then
+            local info = TryRead(C_Texture and C_Texture.GetAtlasInfo, atlasPrefix .. atlasSuffix)
+            if IsReadableTable(info) then
                 RegisterCursorFile(info.file, kind)
             end
         end
@@ -333,7 +418,9 @@ local function StopFlash()
 end
 
 local function UpdateGlowRange(unit)
-    local reportedRange = UnitIsInInteractRange(unit)
+    -- Classic can expose a gather cursor without exposing interaction range.
+    -- Keep pulsing until WoW explicitly confirms that the target is in range.
+    local reportedRange = TryRead(UnitIsInInteractRange, unit)
     local inRange
     if issecretvalue(reportedRange) then
         -- Keep the last readable state so an opaque update cannot re-arm the flash.
@@ -379,23 +466,37 @@ local function CursorKind(name)
 end
 
 local function ReadCursorKind(texture)
-    return CursorKind(texture:GetAtlas()) or CursorKind(texture:GetTexture())
-        or CursorKind(texture:GetTextureFileID())
+    return CursorKind(TryRead(texture.GetAtlas, texture))
+        or CursorKind(TryRead(texture.GetTexture, texture))
+        or CursorKind(TryRead(texture.GetTextureFileID, texture))
+        or CursorKind(TryRead(texture.GetTextureFilePath, texture))
+end
+
+local function IsAccessible(frame)
+    if not IsReadableTable(frame) and (issecretvalue(frame) or type(frame) ~= "userdata") then return false end
+    if not frame.IsForbidden then return true end
+    local forbidden = TryRead(frame.IsForbidden, frame)
+    return not issecretvalue(forbidden) and forbidden == false
 end
 
 local function GetAccessiblePlate(unit)
-    local plate = C_NamePlate.GetNamePlateForUnit(unit)
-    if plate and not plate:IsForbidden() then
+    local plate = TryRead(C_NamePlate and C_NamePlate.GetNamePlateForUnit, unit)
+    if IsAccessible(plate) then
         return plate
     end
 end
 
 local function GetInteractPlate()
-    for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
-        if not plate:IsForbidden() then
-            local unit = plate.GetUnit and plate:GetUnit() or plate.unitToken
-            if not issecretvalue(unit) and unit and IsKnownTrue(UnitIsUnit(unit, interactUnit)) then
-                return plate, unit
+    local plates = TryRead(C_NamePlate and C_NamePlate.GetNamePlates)
+    if IsReadableTable(plates) then
+        for _, plate in ipairs(plates) do
+            if IsAccessible(plate) then
+                local unit = TryRead(plate.GetUnit, plate)
+                if not issecretvalue(unit) and unit == nil then unit = plate.unitToken end
+                if not issecretvalue(unit) and type(unit) == "string"
+                    and IsKnownTrue(TryRead(UnitIsUnit, unit, interactUnit)) then
+                    return plate, unit
+                end
             end
         end
     end
@@ -406,8 +507,8 @@ local function GetInteractPlate()
 end
 
 local function IsCorpse(unit)
-    if IsKnownTrue(UnitIsDead(unit)) then
-        local isPlayer = UnitIsPlayer(unit)
+    if IsKnownTrue(TryRead(UnitIsDead, unit)) then
+        local isPlayer = TryRead(UnitIsPlayer, unit)
         return not issecretvalue(isPlayer) and isPlayer == false
     end
 end
@@ -424,7 +525,7 @@ local function UpdateCorpsePlate(corpse)
 end
 
 local function ReadGUID(unit)
-    local guid = UnitGUID(unit)
+    local guid = TryRead(UnitGUID, unit)
     if not issecretvalue(guid) and type(guid) == "string" and guid ~= "" then
         return guid
     end
@@ -432,24 +533,24 @@ end
 
 local function HasSkinnableTooltip(unit, guid)
     if not guid then return false end
-    local data = C_TooltipInfo.GetUnit(unit)
-    if issecretvalue(data) or not data then
+    local data = TryRead(C_TooltipInfo and C_TooltipInfo.GetUnit, unit)
+    if not IsReadableTable(data) then
         return
     end
     local lines = data.lines
-    if issecretvalue(lines) or not lines then
+    if not IsReadableTable(lines) then
         return
     end
     for _, line in ipairs(lines) do
-        if not issecretvalue(line) then
+        if IsReadableTable(line) then
             local text = line.leftText
             if not issecretvalue(text) and type(text) == "string" then
                 text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
                 if text == UNIT_SKINNABLE_LEATHER or text == UNIT_SKINNABLE then
                     -- The tooltip alone can say Skinnable while loot remains.
                     -- Wait for a readable negative unless the cursor already confirms skinning.
-                    local canLoot = CanLootUnit(guid)
-                    return not issecretvalue(canLoot) and canLoot == false
+                    local hasLoot = TryRead(CanLootUnit, guid)
+                    return not issecretvalue(hasLoot) and hasLoot == false
                 end
             end
         end
@@ -457,15 +558,16 @@ local function HasSkinnableTooltip(unit, guid)
 end
 
 local function GetUnitCursorKind(unit)
-    if IsKnownTrue(SetUnitCursorTexture(cursor, unit, nil, true)) then
+    if IsKnownTrue(TryRead(SetUnitCursorTexture, cursor, unit, nil, true)) then
         return ReadCursorKind(cursor)
     end
 end
 
 local function GetKind(plate, unit)
     local unitFrame = plate.UnitFrame
-    local icon = unitFrame and unitFrame.SoftTargetFrame and unitFrame.SoftTargetFrame.Icon
-    if icon and not icon:IsForbidden() and IsKnownTrue(icon:IsShown()) then
+    local softTarget = IsAccessible(unitFrame) and unitFrame.SoftTargetFrame
+    local icon = IsAccessible(softTarget) and softTarget.Icon
+    if IsAccessible(icon) and IsKnownTrue(TryRead(icon.IsShown, icon)) then
         local kind = ReadCursorKind(icon)
         if kind then
             return kind
@@ -486,8 +588,7 @@ local function ClearGlow()
 end
 
 local function UpdateGatheringChime(plate, kind, unit)
-    local sound = gatheringChimes[kind]
-    if not sound then
+    if not gatheringChimes[kind] then
         return
     end
 
@@ -534,7 +635,7 @@ local function UpdateGatheringChime(plate, kind, unit)
         encounter.chimed = true
         local volume = addon.GetAlertVolume()
         if volume > 0 then
-            C_Sound.PlaySoundWithOptions({ soundKitID = sound, volumeOverride = volume / 100 })
+            PlayGatheringSound(kind, volume)
         end
     end
 end
@@ -560,7 +661,9 @@ local function ShowGlow(plate, kind, corpseGUID)
     if not sameCorpse then activeInRange = nil end
     activePlate, activeKind, activeCorpseGUID = plate, kind, corpseGUID
     local style = glowStyles[kind]
-    halo:SetVertexColor(unpack(style.color))
+    if halo.SetVertexColor then
+        halo:SetVertexColor(style.color[1], style.color[2], style.color[3])
+    end
     glow:SetParent(plate)
     glow:ClearAllPoints()
     glow:SetPoint("CENTER", plate, "BOTTOM", 0, style.offset)
@@ -577,13 +680,13 @@ function addon.RefreshGlow()
     UpdateCorpsePlate(corpse)
 
     -- The unit cursor can identify a node before its world nameplate exists.
-    local gameObject = IsKnownTrue(UnitIsGameObject(interactUnit))
+    local gameObject = IsKnownTrue(TryRead(UnitIsGameObject, interactUnit))
     local kind = gameObject and GetUnitCursorKind(interactUnit) or nil
     local plate, unit = GetInteractPlate()
     unit = unit or interactUnit
     local corpseGUID = corpse and plate and ReadGUID(unit) or nil
     if plate then
-        gameObject = gameObject or IsKnownTrue(UnitIsGameObject(unit))
+        gameObject = gameObject or IsKnownTrue(TryRead(UnitIsGameObject, unit))
         kind = kind or GetKind(plate, unit)
         if corpse and kind ~= "skinning" and HasSkinnableTooltip(unit, corpseGUID) then
             kind = "skinning"
@@ -608,7 +711,11 @@ function addon.RefreshGlow()
     if addon.HasProfession("skinning") and IsCorpse("target") then
         local targetPlate = GetAccessiblePlate("target")
         local targetGUID = targetPlate and ReadGUID("target")
-        if targetPlate and HasSkinnableTooltip("target", targetGUID) then
+        -- Classic lacks structured unit tooltips. A skinning cursor is a
+        -- positive signal on its own, unlike a generic dead or lootable unit.
+        local cursorOnly = not (C_TooltipInfo and C_TooltipInfo.GetUnit)
+        if targetPlate and (HasSkinnableTooltip("target", targetGUID)
+            or (cursorOnly and GetUnitCursorKind("target") == "skinning")) then
             if ShowGlow(targetPlate, "skinning", targetGUID) then
                 UpdateGlowRange("target")
             end
@@ -688,10 +795,8 @@ end
 
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("PLAYER_LEAVING_WORLD")
-events:RegisterEvent("PLAYER_SOFT_INTERACT_CHANGED")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("PLAYER_LOGOUT")
-events:RegisterEvent("CVAR_UPDATE")
 events:SetScript("OnEvent", function(_, event, name, value)
     if event == "CVAR_UPDATE" then
         ObserveSetting(name, value)

@@ -1,0 +1,15 @@
+## Interface: 38002
+## Title: GatherGlow
+## Notes: Gathering markers, herb and ore alerts, and known spot pins for Titan Reforged.
+## Version: 0.1.35
+## SavedVariables: GatherGlowDB
+
+PoolData.lua
+PoolDataTBC.lua
+PoolDataModern.lua
+Icons.lua
+Glow.lua
+Spots.lua
+Fishing.lua
+NativeIcons.lua
+Core.lua

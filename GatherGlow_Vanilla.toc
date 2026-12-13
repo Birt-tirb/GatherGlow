@@ -1,0 +1,13 @@
+## Interface: 11509
+## Title: GatherGlow
+## Notes: Gathering markers, herb and ore alerts, and known spot pins for Classic Era.
+## Version: 0.1.35
+## SavedVariables: GatherGlowDB
+
+PoolData.lua
+Icons.lua
+Glow.lua
+Spots.lua
+Fishing.lua
+NativeIcons.lua
+Core.lua
