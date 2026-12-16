@@ -1,7 +1,7 @@
 ## Interface: 50504
 ## Title: GatherGlow
 ## Notes: Gathering markers, herb and ore alerts, and known spot pins for Mists of Pandaria Classic.
-## Version: 0.1.35
+## Version: 0.1.36
 ## SavedVariables: GatherGlowDB
 
 PoolDataTBC.lua

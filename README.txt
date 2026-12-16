@@ -1,6 +1,6 @@
-GatherGlow 0.1.35 for World of Warcraft
+GatherGlow 0.1.36 for World of Warcraft
 
-Retail and Forever have been tested in game. WoW selects the files it needs.
+Restart WoW after updating to load the 12 new icons.
 Classic variants are experimental and have only been tested in simulations.
 
 Game                            Version     Known fishing spots
@@ -41,11 +41,15 @@ Markers and sounds only appear for professions this character has learned:
 Herbalism for herbs, Mining for ore, Skinning for corpses, and Fishing for saved
 fishing pins. The filter updates when you learn or unlearn a profession.
 Nodes remain visible if your profession rank is too low to gather them.
-Use the four icon dropdowns in the same panel to pick built-in icons for herbs,
-ore, skinning, and fishing pins. Each has the original artwork, a profession icon,
-and a resource icon. Choices are saved and update the displayed icons as you
-change them.
-Each dropdown also has None. For herbs, ore, and skinning, None hides the whole
+Each icon dropdown offers six designs with previews, plus None. The original
+GatherGlow, profession and resource icons are still available. Here are the new choices.
+  Herbs        Sunbloom, Twin sprout and Violet lotus
+  Ore          Ruby, Gold nugget and Amethyst cluster
+  Skinning     Paw print, Claw marks and Ivory fang
+  Fishing      Bobber, Wave and Goldfish
+Choices apply immediately and are saved. Herb and ore pins use the same artwork
+as their world markers. Your choice changes the artwork for the whole category.
+For herbs, ore, and skinning, None hides the whole
 GatherGlow marker and glow, including its range flash. Herb and ore sounds
 still follow your sound setting. Skinning stays silent. For fishing, None hides the
 saved minimap pins and their tooltips. Choose another icon to show it again.
@@ -76,7 +80,7 @@ With a skinning icon selected on a character who knows Skinning, GatherGlow
 temporarily requests an Interact Key nameplate for a dead creature.
 It restores the previous setting when you move away. Changes wait until combat
 ends when necessary.
-For the amber hide, learn Skinning and enable Enemy Unit Nameplate under Esc > Options >
+For a skinning marker, learn Skinning and enable Enemy Unit Nameplate under Esc > Options >
 Gameplay > Nameplates so WoW can provide a corpse nameplate.
 The Skinning setup note in GatherGlow's options always remains available.
 Hover it for the nameplate setup instructions.
@@ -110,7 +114,7 @@ the pins while keeping world markers and sounds. New herb and ore spots still
 save while GatherGlow is enabled. The master toggle stops recording and hides
 the pins without deleting saved spots. Marker size changes world markers only.
 
-Faint blue fish mark known fishing spots in the regions listed above.
+Faint fishing pins use your selected icon, a blue fish by default.
 Hover a saved pin to see
 Known fishing spot—may be empty
 These pins mark possible locations, not confirmed active pools. Check the water
@@ -126,6 +130,10 @@ Using saved gathering spots
 4. Turn Show minimap pins off to hide all GatherGlow pins, then back on.
    World markers and sounds keep working while pins are off.
 5. Reload or log back in and check that the learned spot is remembered.
+
+Changes in 0.1.36
+- Added three original icons to each of the four existing dropdowns.
+- Existing selections, sounds, minimap visibility and None still work as before.
 
 Changes in 0.1.35
 - One download now supports Retail 12.1.7 and Forever 1.60.1.

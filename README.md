@@ -1,8 +1,8 @@
 # GatherGlow
 
-**GatherGlow 0.1.35** supports **WoW Retail 12.1.7** and **WoW Forever 1.60.1** in one download. [Download the release ZIP](https://github.com/Birt-tirb/GatherGlow/releases/download/v0.1.35/GatherGlow-0.1.35.zip) and install it in each client you play.
+**GatherGlow 0.1.36** adds 12 new icons for **WoW Retail 12.1.7** and **WoW Forever 1.60.1**. Restart WoW after installing to load the new textures. [Download the latest stable release](https://github.com/Birt-tirb/GatherGlow/releases/latest).
 
-GatherGlow marks the gathering target WoW selects for the Interact Key. A green leaf marks herbs, a blue crystal marks ore, and an amber hide marks skinnable corpses. Each character sees only the professions they know.
+GatherGlow marks the gathering target WoW selects for the Interact Key. By default, a green leaf marks herbs, a blue crystal marks ore, and an amber hide marks skinnable corpses. Each character sees only the professions they know.
 
 ## Install
 
@@ -12,7 +12,7 @@ Start the game and enable GatherGlow in the AddOns list. Open **Esc > Options > 
 
 ## Client coverage
 
-Retail and Forever have been tested in game. All Classic variants below are experimental and have only been checked in simulations.
+Retail and Forever are the supported clients. All Classic variants below are experimental and have only been checked in simulations.
 
 | Client | Build targeted | Included fishing spots |
 | --- | --- | --- |
@@ -32,25 +32,52 @@ A world marker needs a nameplate. WoW controls which target is available and how
 - **Marker size** scales world markers and their effects from 75% to 175%. Minimap pins keep their usual size.
 - **Alert volume** sets herb and ore volume from 0% to 100% on Retail and Forever. On Classic, **Gathering sounds** turns both alerts on or off at the game's normal volume.
 - **Hide WoW interaction icons**, where available, affects WoW's own icons for NPCs, vendors, furniture and gathering targets together. The default is off. Untick it or turn GatherGlow off to restore the previous setting. Changes wait until combat ends.
-- Four icon menus let you choose built-in artwork. **None** hides the selected world marker. Herb and ore sounds still work and saved spots use the default leaf or crystal. For fishing, **None** hides the fish pins.
+
+## Icon choices
+
+Each dropdown offers six designs with previews, plus **None**. You can keep the original GatherGlow, profession or resource icon, or choose one of the new designs.
+
+![The twelve new herb, ore, skinning and fishing icons](docs/icons-0.1.36.png)
+
+| Dropdown | New icons |
+| --- | --- |
+| Herb icon | Sunbloom, Twin sprout, Violet lotus |
+| Ore icon | Ruby, Gold nugget, Amethyst cluster |
+| Skinning icon | Paw print, Claw marks, Ivory fang |
+| Fishing icon | Bobber, Wave, Goldfish |
+
+Choices apply immediately and are saved. Each design covers its whole category. For example, selecting Ruby marks all ore veins with a ruby. Herb and ore pins match their world markers. **None** hides the world marker, keeps herb and ore sounds and uses the default leaf or crystal for saved pins. For fishing, **None** hides the pins.
 
 ## What to expect
 
 Herbs chime and ore plays an anvil strike once per encounter. A readable interaction cursor can trigger a cue before a nameplate appears. Combat delays the cue until WoW still detects the node after the fight. A node can chime again after 25 seconds out of view.
 
-Skinning stays silent. Enable **Enemy Unit Nameplate** under **Gameplay > Nameplates** and loot the corpse. GatherGlow shows one hide, using the selected corpse as a fallback when its nameplate and skinning information are available. It temporarily requests a corpse interaction nameplate if a skinning icon is selected, then restores the previous setting when you move away.
+Skinning stays silent. Enable **Enemy Unit Nameplate** under **Gameplay > Nameplates** and loot the corpse. GatherGlow shows one skinning marker, using the selected corpse as a fallback when its nameplate and skinning information are available. It temporarily requests a corpse interaction nameplate if a skinning icon is selected, then restores the previous setting when you move away.
 
 GatherGlow learns approximate herb and ore locations after a successful gather with loot confirmation. Repeat gathers of the same type within 10 yards merge. Characters on the same account and client share up to 10,000 learned spots. At the limit, existing records stay and new spots stop saving. Skinning locations are never recorded.
 
-Faint minimap pins mark possible locations that may be empty. Herb and ore pins come from your own gathers. The fishing catalogue is partial and covers only the areas listed above. Blue fish include known fishing pools and some wreckage. Native minimap tooltips take priority.
+Faint minimap pins mark possible locations that may be empty. Herb and ore pins come from your own gathers. The fishing catalogue is partial and covers only the areas listed above. Fishing pins mark known pools and some wreckage. Native minimap tooltips take priority.
 
 ## Icon source and credits
 
-The four TGA textures ship with the addon. The Python scripts in [tools](tools) regenerate them with Pillow.
+The 16 TGA textures ship with the addon. The Python scripts in [tools](tools) regenerate them with Pillow.
 
 GatherGlow's original code, documentation and artwork use the [MIT License](LICENSE). The fishing data comes from GatherLite and Extreme FishingKit. See the [Azeroth data notice](PoolData-LICENSE.txt) and [expansion data notice](PoolDataExpansion-LICENSE.txt) for attribution and licensing.
 
 ## Changelog
+
+### 0.1.36
+
+Added **12 new icons** for WoW Retail and Forever. Each dropdown now offers six designs with previews, plus **None**.
+
+- **Herbs** – Sunbloom, Twin sprout and Violet lotus
+- **Ore** – Ruby, Gold nugget and Amethyst cluster
+- **Skinning** – Paw print, Claw marks and Ivory fang
+- **Fishing pins** – Bobber, Wave and Goldfish
+
+**Restart WoW after updating** to load the new artwork. Open **Esc > Options > AddOns > GatherGlow** to choose your icons.
+
+Your saved choices carry over, including **None**. Herb and ore pins follow your chosen icons and use the original leaf or crystal when the world marker is hidden. Skinning stays silent. Detection range and sounds are unchanged.
 
 ### 0.1.35
 
