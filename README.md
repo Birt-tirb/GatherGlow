@@ -1,6 +1,6 @@
 # GatherGlow
 
-**GatherGlow 0.1.36** adds 12 new icons for **WoW Retail 12.1.7** and **WoW Forever 1.60.1**. Restart WoW after installing to load the new textures. [Download the latest stable release](https://github.com/Birt-tirb/GatherGlow/releases/latest).
+**GatherGlow 0.1.37** fixes missed and repeated gathering alerts on **WoW Retail 12.1.7** and **WoW Forever 1.60.1**. [Download the latest stable release](https://github.com/Birt-tirb/GatherGlow/releases/latest).
 
 GatherGlow marks the gathering target WoW selects for the Interact Key. By default, a green leaf marks herbs, a blue crystal marks ore, and an amber hide marks skinnable corpses. Each character sees only the professions they know.
 
@@ -65,6 +65,16 @@ The 16 TGA textures ship with the addon. The Python scripts in [tools](tools) re
 GatherGlow's original code, documentation and artwork use the [MIT License](LICENSE). The fishing data comes from GatherLite and Extreme FishingKit. See the [Azeroth data notice](PoolData-LICENSE.txt) and [expansion data notice](PoolDataExpansion-LICENSE.txt) for attribution and licensing.
 
 ## Changelog
+
+### 0.1.37
+
+Fixed missed and repeated alerts for nearby herbs and ore.
+
+- Switching between two herbs or two ore nodes now gives the second node its own in-range flash when WoW reuses a nameplate.
+- If WoW changes the nameplate on the same node or briefly stops reporting distance, the marker stays steady. Moving out of range and back in still triggers a fresh flash.
+- GatherGlow can now use the Interact Key target to distinguish nearby nodes when the nameplate alone cannot identify them. This fixes a missed chime on the next node.
+
+Your saved icons, volume and minimap pins carry over. Skinning stays silent. Detection range is unchanged.
 
 ### 0.1.36
 

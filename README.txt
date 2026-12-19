@@ -1,6 +1,6 @@
-GatherGlow 0.1.36 for World of Warcraft
+GatherGlow 0.1.37 for World of Warcraft
 
-Restart WoW after updating to load the 12 new icons.
+This update fixes missed and repeated flashes and chimes for herbs and ore.
 Classic variants are experimental and have only been tested in simulations.
 
 Game                            Version     Known fishing spots
@@ -130,6 +130,15 @@ Using saved gathering spots
 4. Turn Show minimap pins off to hide all GatherGlow pins, then back on.
    World markers and sounds keep working while pins are off.
 5. Reload or log back in and check that the learned spot is remembered.
+
+Changes in 0.1.37
+- Switching to another herb or ore node on the same nameplate now gives
+  the new node its own in-range flash.
+- Changing nameplates on the same node or briefly losing distance information
+  no longer repeats the flash.
+- The Interact Key target helps identify a new node for its chime when
+  the nameplate cannot identify it.
+- Saved settings, pins and detection range are unchanged. Skinning stays silent.
 
 Changes in 0.1.36
 - Added three original icons to each of the four existing dropdowns.

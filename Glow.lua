@@ -163,7 +163,7 @@ burst:SetScript("OnFinished", function() flash:Hide() end)
 
 local enabled
 local inWorld = true
-local activePlate, activeKind, activeInRange, activeCorpseGUID
+local activePlate, activeKind, activeInRange, activeGUID
 local sessionSettings = {}
 local corpsePlateWanted
 local writingSettings = {}
@@ -422,11 +422,11 @@ local function UpdateGlowRange(unit)
     -- Keep pulsing until WoW explicitly confirms that the target is in range.
     local reportedRange = TryRead(UnitIsInInteractRange, unit)
     local inRange
-    if issecretvalue(reportedRange) then
-        -- Keep the last readable state so an opaque update cannot re-arm the flash.
+    if issecretvalue(reportedRange) or type(reportedRange) ~= "boolean" then
+        -- An unavailable reading is not an exit. Only a known false re-arms this target.
         inRange = activeInRange or false
     else
-        inRange = reportedRange == true
+        inRange = reportedRange
     end
     if activeInRange == inRange then
         return
@@ -578,7 +578,7 @@ end
 
 local function ClearGlow()
     if activePlate then
-        activePlate, activeKind, activeInRange, activeCorpseGUID = nil, nil, nil, nil
+        activePlate, activeKind, activeInRange, activeGUID = nil, nil, nil, nil
         StopFlash()
         pulse:Stop()
         glow:Hide()
@@ -587,12 +587,11 @@ local function ClearGlow()
     end
 end
 
-local function UpdateGatheringChime(plate, kind, unit)
+local function UpdateGatheringChime(plate, kind, guid)
     if not gatheringChimes[kind] then
         return
     end
 
-    local guid = ReadGUID(unit)
     local now = GetTime()
     local encounter = guid and chimeEncounters[guid]
     local function CanReuse(previous)
@@ -640,7 +639,7 @@ local function UpdateGatheringChime(plate, kind, unit)
     end
 end
 
-local function ShowGlow(plate, kind, corpseGUID)
+local function ShowGlow(plate, kind, guid)
     local texture = addon.GetIconTexture(kind)
     if not texture then
         ClearGlow()
@@ -650,16 +649,18 @@ local function ShowGlow(plate, kind, corpseGUID)
     -- Refresh this before the same-target fast path for immediate slider updates.
     glow:SetScale(addon.GetMarkerScale())
     center:SetTexture(texture)
-    -- A nameplate can be reused for another corpse, or the same corpse
-    -- can switch between the selected and interaction nameplates.
-    local sameCorpse = corpseGUID and corpseGUID == activeCorpseGUID
-    local newCorpse = corpseGUID and activeCorpseGUID and not sameCorpse
-    if plate == activePlate and kind == activeKind and not newCorpse then
-        activeCorpseGUID = corpseGUID or activeCorpseGUID
+    -- A plate can move to another target and a target can move to another plate.
+    -- Fall back to the plate only when we cannot compare both identities.
+    local sameTarget = kind == activeKind and plate == activePlate
+    if guid and activeGUID then
+        sameTarget = kind == activeKind and guid == activeGUID
+    end
+    if sameTarget and plate == activePlate then
+        activeGUID = guid or activeGUID
         return true
     end
-    if not sameCorpse then activeInRange = nil end
-    activePlate, activeKind, activeCorpseGUID = plate, kind, corpseGUID
+    if not sameTarget then activeInRange = nil end
+    activePlate, activeKind, activeGUID = plate, kind, guid
     local style = glowStyles[kind]
     if halo.SetVertexColor then
         halo:SetVertexColor(style.color[1], style.color[2], style.color[3])
@@ -684,11 +685,11 @@ function addon.RefreshGlow()
     local kind = gameObject and GetUnitCursorKind(interactUnit) or nil
     local plate, unit = GetInteractPlate()
     unit = unit or interactUnit
-    local corpseGUID = corpse and plate and ReadGUID(unit) or nil
+    local guid = corpse and plate and ReadGUID(unit) or nil
     if plate then
         gameObject = gameObject or IsKnownTrue(TryRead(UnitIsGameObject, unit))
         kind = kind or GetKind(plate, unit)
-        if corpse and kind ~= "skinning" and HasSkinnableTooltip(unit, corpseGUID) then
+        if corpse and kind ~= "skinning" and HasSkinnableTooltip(unit, guid) then
             kind = "skinning"
         end
     end
@@ -697,10 +698,14 @@ function addon.RefreshGlow()
     end
     local gatheringObject = gameObject and (kind == "herb" or kind == "ore")
     if gatheringObject then
-        UpdateGatheringChime(plate, kind, unit)
+        -- Use the same identity for the flash and chime, including before a
+        -- plate appears. Either unit token may be unavailable on its own.
+        guid = ReadGUID(interactUnit)
+        if not guid and unit ~= interactUnit then guid = ReadGUID(unit) end
+        UpdateGatheringChime(plate, kind, guid)
     end
     if plate and ((kind == "skinning" and corpse) or gatheringObject) then
-        if ShowGlow(plate, kind, corpseGUID) then
+        if ShowGlow(plate, kind, guid) then
             UpdateGlowRange(interactUnit)
         end
         return
@@ -818,9 +823,9 @@ events:SetScript("OnEvent", function(_, event, name, value)
             RetrySettings(true)
         end
         addon.RefreshGlow()
-    elseif activeKind == "skinning" then
-        -- An unrelated soft target change can leave the selected corpse in range.
-        -- Resolve the marker before deciding whether to reset its flash.
+    elseif activeKind == "skinning" or activeGUID then
+        -- A soft target update may leave the same gathering node or selected
+        -- corpse in range. Resolve the marker before resetting its flash.
         addon.RefreshGlow()
     else
         ClearGlow()

@@ -1,7 +1,7 @@
 ## Interface: 20506
 ## Title: GatherGlow
 ## Notes: Gathering markers, herb and ore alerts, and known spot pins for Burning Crusade Anniversary.
-## Version: 0.1.36
+## Version: 0.1.37
 ## SavedVariables: GatherGlowDB
 
 PoolData.lua
