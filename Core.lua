@@ -220,7 +220,7 @@ events:SetScript("OnEvent", function(self, event, argument)
         ApplyMinimap(addon.db.enabled)
     end)
     local minimapInitializer = Settings.CreateCheckbox(category, minimapSetting,
-        "Show known herb, ore and fishing spots for your learned professions. Spots may be empty. Turning pins off still lets GatherGlow save new herb and ore spots while it is enabled.")
+        "Show known herb, ore and fishing spots for your learned professions. Spots may be empty. Hover over an herb or ore pin to see when you last gathered there. GatherGlow keeps recording gathers while pins are hidden.")
     minimapInitializer:SetParentInitializer(enableInitializer, function()
         return addon.db.enabled
     end)

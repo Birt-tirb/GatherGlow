@@ -1,6 +1,6 @@
 # GatherGlow
 
-**GatherGlow 0.1.37** fixes missed and repeated gathering alerts on **WoW Retail 12.1.7** and **WoW Forever 1.60.1**. [Download the latest stable release](https://github.com/Birt-tirb/GatherGlow/releases/latest).
+**GatherGlow 0.1.38** adds **Last Gathered** to herb and ore minimap pins for **WoW Retail 12.1.7** and **WoW Forever 1.60.1**. [Download the latest stable release](https://github.com/Birt-tirb/GatherGlow/releases/latest).
 
 GatherGlow marks the gathering target WoW selects for the Interact Key. By default, a green leaf marks herbs, a blue crystal marks ore, and an amber hide marks skinnable corpses. Each character sees only the professions they know.
 
@@ -56,6 +56,8 @@ Skinning stays silent. Enable **Enemy Unit Nameplate** under **Gameplay > Namepl
 
 GatherGlow learns approximate herb and ore locations after a successful gather with loot confirmation. Repeat gathers of the same type within 10 yards merge. Characters on the same account and client share up to 10,000 learned spots. At the limit, existing records stay and new spots stop saving. Skinning locations are never recorded.
 
+Hover over a herb or ore pin to see **Last gathered just now** or how many minutes, hours or days have passed. The time updates after a successful gather and carries over between sessions. Older pins show a time once you gather there again. A spot may still be empty, regardless of how long ago you visited.
+
 Faint minimap pins mark possible locations that may be empty. Herb and ore pins come from your own gathers. The fishing catalogue is partial and covers only the areas listed above. Fishing pins mark known pools and some wreckage. Native minimap tooltips take priority.
 
 ## Icon source and credits
@@ -65,6 +67,16 @@ The 16 TGA textures ship with the addon. The Python scripts in [tools](tools) re
 GatherGlow's original code, documentation and artwork use the [MIT License](LICENSE). The fishing data comes from GatherLite and Extreme FishingKit. See the [Azeroth data notice](PoolData-LICENSE.txt) and [expansion data notice](PoolDataExpansion-LICENSE.txt) for attribution and licensing.
 
 ## Changelog
+
+### 0.1.38
+
+**Last Gathered** is now on herb and ore minimap pins.
+
+- Hover over a pin to see when you last gathered there, from **just now** to minutes, hours or days ago.
+- Older pins keep their positions and show a time after your next successful gather there. Gathering again updates the time without adding a duplicate pin.
+- Times carry over between sessions. With GatherGlow enabled, gathering still updates them when **Show minimap pins** is off.
+
+The time shows your gathering history. The spot may still be empty. Fishing pins, world markers and sounds are unchanged.
 
 ### 0.1.37
 

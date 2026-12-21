@@ -13,7 +13,7 @@ local unresolvedPools = addon.PoolLocations
 local retryTicks, retryDelay = 0, 1
 local overlay, ticker
 local pins = {}
-local tooltipKind
+local tooltipText
 
 local function isReadable(value)
     return not issecretvalue or not issecretvalue(value)
@@ -123,7 +123,7 @@ local function getPin(index, kind, texture)
 end
 
 local function hideTooltip()
-    tooltipKind = nil
+    tooltipText = nil
     if overlay then
         local owned = GameTooltip:IsOwned(overlay)
         if isReadable(owned) and owned then
@@ -139,6 +139,26 @@ local function hidePins(visible)
     if visible == 0 then
         hideTooltip()
     end
+end
+
+local function pinTooltip(pin)
+    local text = PIN_TOOLTIPS[pin.kind]
+    local stamp = pin.lastGathered
+    if pin.kind == "fishing" or not finite(stamp) or stamp <= 0 then return text end
+    local current = addon.GetGatherTimestamp()
+    if not current or current < stamp then return text end
+
+    local seconds = current - stamp
+    if seconds < 60 then return text .. "\nLast gathered just now" end
+    local count, unit
+    if seconds < 3600 then
+        count, unit = math.floor(seconds / 60), "minute"
+    elseif seconds < 86400 then
+        count, unit = math.floor(seconds / 3600), "hour"
+    else
+        count, unit = math.floor(seconds / 86400), "day"
+    end
+    return text .. "\nLast gathered " .. count .. " " .. unit .. (count == 1 and "" or "s") .. " ago"
 end
 
 local function updateTooltip(visible)
@@ -165,19 +185,19 @@ local function updateTooltip(visible)
     end
     local x, y = cursorX / scale - centerX, cursorY / scale - centerY
     local halfSize = PIN_SIZE / 2
-    local hoveredKind, nearest
+    local hovered, nearest
     for index = 1, visible do
         local pin = pins[index]
         local dx, dy = x - pin.x, y - pin.y
         if math.abs(dx) <= halfSize and math.abs(dy) <= halfSize then
             local distance = dx * dx + dy * dy
             -- Break ties by kind so reordering the saved points can't flip the tooltip.
-            if not nearest or distance < nearest or (distance == nearest and pin.kind > hoveredKind) then
-                hoveredKind, nearest = pin.kind, distance
+            if not nearest or distance < nearest or (distance == nearest and pin.kind > hovered.kind) then
+                hovered, nearest = pin, distance
             end
         end
     end
-    if not hoveredKind then
+    if not hovered then
         hideTooltip()
         return
     end
@@ -190,9 +210,12 @@ local function updateTooltip(visible)
     if not shown then
         GameTooltip:SetOwner(overlay, "ANCHOR_LEFT")
     end
-    if not shown or tooltipKind ~= hoveredKind then
-        tooltipKind = hoveredKind
-        GameTooltip:SetText(PIN_TOOLTIPS[hoveredKind])
+    -- Moving between two herbs or staying over a pin for another minute
+    -- can change the text without changing the kind of pin under the cursor.
+    local text = pinTooltip(hovered)
+    if not shown or tooltipText ~= text then
+        tooltipText = text
+        GameTooltip:SetText(text)
         GameTooltip:Show()
     end
 end
@@ -260,6 +283,7 @@ local function updatePins()
                     or (not square and x * x + y * y <= radiusSquared) then
                     visible = visible + 1
                     local pin = getPin(visible, kind, texture)
+                    pin.lastGathered = spot.lastGathered
                     pin.x, pin.y = x * scaleX, y * scaleY
                     pin:ClearAllPoints()
                     pin:SetPoint("CENTER", overlay, "CENTER", pin.x, pin.y)

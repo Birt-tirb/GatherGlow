@@ -1,6 +1,6 @@
-GatherGlow 0.1.37 for World of Warcraft
+GatherGlow 0.1.38 for World of Warcraft
 
-This update fixes missed and repeated flashes and chimes for herbs and ore.
+Hover over herb and ore minimap pins to see when you last gathered there.
 Classic variants are experimental and have only been tested in simulations.
 
 Game                            Version     Known fishing spots
@@ -99,14 +99,16 @@ reports the target in range. On Classic the marker keeps pulsing.
 
 On the minimap
 Herb and ore spots are learned after successful gathering with loot confirmation.
-Faint pins use your selected herb and ore icons and show:
-Known herb spot—may be empty
-Known ore spot—may be empty
-They mark approximate gathering locations for future visits, not confirmed
-active nodes. Nearby repeat gathers merge. Saved spots are shared by characters
-on this account, and each type requires the corresponding learned profession.
-Skinning locations are not recorded. The account can store 10,000 herb and ore
-spots in total. At that limit, existing spots stay and new spots stop saving.
+Hover over a herb or ore pin to see when you last gathered there. The tooltip
+starts with "Last gathered just now" and updates in minutes, hours and days.
+Times carry over between sessions. Pins from older versions show a time once
+you gather there again. The spot may still be empty.
+
+Repeat gathers of the same type within 10 yards update the saved time and
+keep the original pin position. Characters on the same account and client
+share up to 10,000 herb and ore spots. Once full, GatherGlow still updates
+times for existing spots. Each type requires the matching profession.
+Skinning locations are never recorded.
 
 Show minimap pins under Esc > Options > AddOns > GatherGlow is a separate saved
 checkbox for all herb, ore and fishing pins. It starts on. Turn it off to hide
@@ -125,11 +127,16 @@ precise. See PoolData-LICENSE.txt and PoolDataExpansion-LICENSE.txt for credits.
 Using saved gathering spots
 1. Start the game with GatherGlow enabled on a character with Herbalism or Mining.
 2. Gather and loot a herb or ore node with GatherGlow enabled.
-3. Move away and check its faint minimap pin. It marks a known spot that may
-   be empty, not an active spawn.
+3. Move a short distance away and hover over its pin. Look for "Last gathered
+   just now". After a minute it changes to "Last gathered 1 minute ago".
 4. Turn Show minimap pins off to hide all GatherGlow pins, then back on.
    World markers and sounds keep working while pins are off.
 5. Reload or log back in and check that the learned spot is remembered.
+
+Changes in 0.1.38
+- Herb and ore tooltips show Last Gathered under Show minimap pins.
+- Gathering again updates the time at the saved position.
+- Fishing pins, world markers and sounds are unchanged.
 
 Changes in 0.1.37
 - Switching to another herb or ore node on the same nameplate now gives

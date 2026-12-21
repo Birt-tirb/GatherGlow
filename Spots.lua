@@ -43,6 +43,17 @@ local function integer(value, minimum, maximum)
     return finite(value) and value >= minimum and value <= maximum and value == math.floor(value)
 end
 
+-- Saved times must survive logout. GetTime() is only for the short cast and loot windows.
+local function readTimestamp(clock)
+    if type(clock) ~= "function" then return end
+    local ok, value = pcall(clock)
+    if ok and integer(value, 1, math.huge) then return value end
+end
+
+function addon.GetGatherTimestamp()
+    return readTimestamp(GetServerTime) or readTimestamp(time)
+end
+
 local function coordinate(value)
     return finite(value) and math.abs(value) <= MAX_COORDINATE
 end
@@ -68,14 +79,19 @@ end
 
 -- Saved coordinates are rounded to tenths. Use that same integer grid for
 -- distance checks so two rounded points exactly ten yards apart always merge.
-local function overlaps(spots, kind, north10, west10, first, last)
+local function nearestSpot(spots, kind, north10, west10, first, last)
+    local nearest, distance
     for index = first or 1, last or #spots do
         local other = spots[index]
         if other.kind == kind then
             local dn, dw = tenths(other.north) - north10, tenths(other.west) - west10
-            if dn * dn + dw * dw <= MERGE_TENTHS * MERGE_TENTHS then return true end
+            local squared = dn * dn + dw * dw
+            if squared <= MERGE_TENTHS * MERGE_TENTHS and (not distance or squared < distance) then
+                nearest, distance = other, squared
+            end
         end
     end
+    return nearest, distance
 end
 
 -- During a bulk load check only the nine cells touching a spot, keeping the
@@ -85,40 +101,59 @@ local function loadBucket(grid, continent, kind, north10, west10)
     grid[continent] = rows
     local row = math.floor(north10 / MERGE_TENTHS)
     local column = math.floor(west10 / MERGE_TENTHS)
+    local nearest, distance
     for i = row - 1, row + 1 do
         local cells = rows[i]
         if cells then
             for j = column - 1, column + 1 do
-                if cells[j] and overlaps(cells[j], kind, north10, west10) then return end
+                if cells[j] then
+                    local other, squared = nearestSpot(cells[j], kind, north10, west10)
+                    if other and (not distance or squared < distance) then
+                        nearest, distance = other, squared
+                    end
+                end
             end
         end
     end
+    if nearest then return nil, nearest end
     rows[row] = rows[row] or {}
     rows[row][column] = rows[row][column] or {}
     return rows[row][column]
 end
 
-local function addSpot(continent, kind, north, west, grid)
+local function addSpot(continent, kind, north, west, lastGathered, grid)
     local north10, west10 = tenths(north), tenths(west)
     local spots = byContinent[continent] or {}
     byContinent[continent] = spots
-    local bucket
+    local bucket, existing
     if grid then
-        bucket = loadBucket(grid, continent, kind, north10, west10)
-        if not bucket then return false end
+        bucket, existing = loadBucket(grid, continent, kind, north10, west10)
     else
         local first = northBound(spots, (north10 - MERGE_TENTHS) / 10)
         local last = northBound(spots, (north10 + MERGE_TENTHS) / 10, true) - 1
-        if overlaps(spots, kind, north10, west10, first, last) then return false end
+        existing = nearestSpot(spots, kind, north10, west10, first, last)
     end
-    local spot = { kind = kind, north = north10 / 10, west = west10 / 10 }
+    -- Keep the first position and the newest known time, even at the spot cap.
+    -- Only the flat record is saved, so the sorted index never changes its order.
+    if existing then
+        if lastGathered and (not existing.lastGathered or lastGathered > existing.lastGathered) then
+            existing.lastGathered = lastGathered
+            existing.record[5] = lastGathered
+            return true
+        end
+        return false
+    end
+    if #saved >= MAX_SPOTS then return false end
+    local record = { continent, kind, north10 / 10, west10 / 10, lastGathered }
+    local spot = { kind = kind, north = record[3], west = record[4],
+        lastGathered = lastGathered, record = record }
     if bucket then
         bucket[#bucket + 1] = spot
         spots[#spots + 1] = spot
     else
         table.insert(spots, northBound(spots, spot.north), spot)
     end
-    saved[#saved + 1] = { continent, kind, spot.north, spot.west }
+    saved[#saved + 1] = record
     return true
 end
 
@@ -130,6 +165,7 @@ local function loadSpots()
     local source = db.gatherSpots
     if readable(source) and type(source) == "table" then
         local grid = {}
+        local current = addon.GetGatherTimestamp() or math.huge
         -- The length operator can stop at the first hole in a sparse save.
         -- Check every permitted slot, preserving the original recording order.
         for index = 1, MAX_SPOTS do
@@ -138,7 +174,10 @@ local function loadSpots()
                 local continent, kind, north, west = record[1], record[2], record[3], record[4]
                 if integer(continent, 0, 65535) and readable(kind) and (kind == "herb" or kind == "ore")
                     and coordinate(north) and coordinate(west) then
-                    addSpot(continent, kind, north, west, grid)
+                    -- Existing four-field saves have no harvest date to display.
+                    local stamp = record[5]
+                    if not integer(stamp, 1, current) then stamp = nil end
+                    addSpot(continent, kind, north, west, stamp, grid)
                 end
             end
         end
@@ -229,8 +268,8 @@ local function nearby(attempt)
 end
 
 local function saveAttempt(attempt)
-    if not canRecord(attempt.kind) or not nearby(attempt) or not loadSpots() or #saved >= MAX_SPOTS then return end
-    if addSpot(attempt.continent, attempt.kind, attempt.north, attempt.west) then
+    if not canRecord(attempt.kind) or not nearby(attempt) or not loadSpots() then return end
+    if addSpot(attempt.continent, attempt.kind, attempt.north, attempt.west, addon.GetGatherTimestamp()) then
         if addon.RefreshFishing then addon.RefreshFishing() end
     end
 end
