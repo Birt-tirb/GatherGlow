@@ -13,7 +13,7 @@ local unresolvedPools = addon.PoolLocations
 local retryTicks, retryDelay = 0, 1
 local overlay, ticker
 local pins = {}
-local tooltipText
+local tooltipText, tooltipYards
 
 local function isReadable(value)
     return not issecretvalue or not issecretvalue(value)
@@ -213,9 +213,12 @@ local function updateTooltip(visible)
     -- Moving between two herbs or staying over a pin for another minute
     -- can change the text without changing the kind of pin under the cursor.
     local text = pinTooltip(hovered)
-    if not shown or tooltipText ~= text then
+    local yards = math.floor(math.sqrt(hovered.distanceSquared) + 0.5)
+    if not shown or tooltipText ~= text or tooltipYards ~= yards then
+        tooltipYards = yards
         tooltipText = text
         GameTooltip:SetText(text)
+        GameTooltip:AddLine("Distance to spot ~" .. yards .. " yd", 0.8, 0.9, 1)
         GameTooltip:Show()
     end
 end
@@ -284,6 +287,7 @@ local function updatePins()
                     visible = visible + 1
                     local pin = getPin(visible, kind, texture)
                     pin.lastGathered = spot.lastGathered
+                    pin.distanceSquared = east * east + north * north
                     pin.x, pin.y = x * scaleX, y * scaleY
                     pin:ClearAllPoints()
                     pin:SetPoint("CENTER", overlay, "CENTER", pin.x, pin.y)

@@ -1,5 +1,6 @@
-GatherGlow 0.1.38 for World of Warcraft
+GatherGlow 0.1.39 for World of Warcraft
 
+Hover over any minimap pin from GatherGlow for approximate distance to the saved spot.
 Hover over herb and ore minimap pins to see when you last gathered there.
 Classic variants are experimental and have only been tested in simulations.
 
@@ -133,7 +134,7 @@ Using saved gathering spots
    World markers and sounds keep working while pins are off.
 5. Reload or log back in and check that the learned spot is remembered.
 
-Changes in 0.1.38
+Changes in 0.1.39
 - Herb and ore tooltips show Last Gathered under Show minimap pins.
 - Gathering again updates the time at the saved position.
 - Fishing pins, world markers and sounds are unchanged.
