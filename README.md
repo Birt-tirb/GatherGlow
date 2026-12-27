@@ -1,6 +1,6 @@
 # GatherGlow
 
-**GatherGlow 0.1.39** adds distance in yards to saved minimap pins for **WoW Retail 12.1.7** and **WoW Forever 1.60.1**. [Download the latest stable release](https://github.com/Birt-tirb/GatherGlow/releases/latest).
+**GatherGlow 0.1.40** fixes missing minimap pin tooltips for **WoW Retail 12.1.7** and **WoW Forever 1.60.1**. [Download the latest stable release](https://github.com/Birt-tirb/GatherGlow/releases/latest).
 
 GatherGlow marks the gathering target WoW selects for the Interact Key. By default, a green leaf marks herbs, a blue crystal marks ore, and an amber hide marks skinnable corpses. Each character sees only the professions they know.
 
@@ -67,6 +67,12 @@ The 16 TGA textures ship with the addon. The Python scripts in [tools](tools) re
 GatherGlow's original code, documentation and artwork use the [MIT License](LICENSE). The fishing data comes from GatherLite and Extreme FishingKit. See the [Azeroth data notice](PoolData-LICENSE.txt) and [expansion data notice](PoolDataExpansion-LICENSE.txt) for attribution and licensing.
 
 ## Changelog
+
+### 0.1.40
+
+Fixed missing tooltips on saved herb, ore and fishing pins. GatherGlow now uses its own tooltip to improve compatibility with other minimap addons.
+
+Hover over a pin to see the approximate distance in yards. Herb and ore pins also show Last Gathered when a timestamp is available. No settings changes are needed.
 
 ### 0.1.39
 

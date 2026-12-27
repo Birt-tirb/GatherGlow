@@ -1,4 +1,4 @@
-GatherGlow 0.1.39 for World of Warcraft
+GatherGlow 0.1.40 for World of Warcraft
 
 Hover over any minimap pin from GatherGlow for approximate distance to the saved spot.
 Hover over herb and ore minimap pins to see when you last gathered there.

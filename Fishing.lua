@@ -13,7 +13,7 @@ local unresolvedPools = addon.PoolLocations
 local retryTicks, retryDelay = 0, 1
 local overlay, ticker
 local pins = {}
-local tooltipText, tooltipYards
+local tooltipText, tooltipYards, pinTip
 
 local function isReadable(value)
     return not issecretvalue or not issecretvalue(value)
@@ -124,7 +124,9 @@ end
 
 local function hideTooltip()
     tooltipText = nil
-    if overlay then
+    if pinTip then
+        pinTip:Hide()
+    elseif overlay then
         local owned = GameTooltip:IsOwned(overlay)
         if isReadable(owned) and owned then
             GameTooltip:Hide()
@@ -161,16 +163,42 @@ local function pinTooltip(pin)
     return text .. "\nLast gathered " .. count .. " " .. unit .. (count == 1 and "" or "s") .. " ago"
 end
 
-local function updateTooltip(visible)
-    -- Keep the pins click-through and leave native tracking tooltips in charge.
-    local focus
+-- Mouse-enabled minimap layers can precede the map in the focus list.
+local function onMap(frame)
+    for depth = 1, 8 do
+        if not isReadable(frame) or not frame then return false end
+        if frame == Minimap or frame == overlay then return true end
+        if type(frame) ~= "table" or not frame.GetParent then return false end
+        if frame.IsForbidden and frame:IsForbidden() then return false end
+        frame = frame:GetParent()
+    end
+    return false
+end
+
+local function overMinimap()
+    -- Check the actual drawing area even when a map skin owns mouse focus.
+    if overlay.IsMouseOver then
+        local inside = overlay:IsMouseOver()
+        return isReadable(inside) and inside
+    end
     if GetMouseFoci then
         local foci = GetMouseFoci()
-        if isReadable(foci) and type(foci) == "table" then focus = foci[1] end
+        if not isReadable(foci) or type(foci) ~= "table" then return false end
+        for i = 1, #foci do
+            if onMap(foci[i]) then return true end
+        end
+        if #foci > 0 then return false end
     elseif GetMouseFocus then
-        focus = GetMouseFocus()
+        local focus = GetMouseFocus()
+        if not isReadable(focus) then return false end
+        if focus then return onMap(focus) end
     end
-    if not isReadable(focus) or focus ~= Minimap then
+    local over = Minimap.IsMouseOver and Minimap:IsMouseOver()
+    return isReadable(over) and over
+end
+
+local function updateTooltip(visible)
+    if not overMinimap() then
         hideTooltip()
         return
     end
@@ -202,13 +230,22 @@ local function updateTooltip(visible)
         return
     end
 
-    local shown = GameTooltip:IsShown()
-    local owned = GameTooltip:IsOwned(overlay)
-    if not isReadable(shown) or not isReadable(owned) or (shown and not owned) then
-        return
+    -- The minimap refreshes the shared tooltip independently while tracking.
+    if not pinTip and UIParent then
+        pinTip = CreateFrame("GameTooltip", "GatherGlowPinTooltip", UIParent, "GameTooltipTemplate")
+        pinTip:EnableMouse(false)
+        pinTip:SetFrameStrata("TOOLTIP")
+        pinTip:Hide()
+    end
+    local tip = pinTip or GameTooltip
+    local shown = tip:IsShown()
+    if not isReadable(shown) then return end
+    if shown and not pinTip then
+        local owned = tip:IsOwned(overlay)
+        if not isReadable(owned) or not owned then return end
     end
     if not shown then
-        GameTooltip:SetOwner(overlay, "ANCHOR_LEFT")
+        tip:SetOwner(overlay, "ANCHOR_LEFT")
     end
     -- Moving between two herbs or staying over a pin for another minute
     -- can change the text without changing the kind of pin under the cursor.
@@ -217,9 +254,9 @@ local function updateTooltip(visible)
     if not shown or tooltipText ~= text or tooltipYards ~= yards then
         tooltipYards = yards
         tooltipText = text
-        GameTooltip:SetText(text)
-        GameTooltip:AddLine("Distance to spot ~" .. yards .. " yd", 0.8, 0.9, 1)
-        GameTooltip:Show()
+        tip:SetText(text)
+        tip:AddLine("Distance to spot ~" .. yards .. " yd", 0.8, 0.9, 1)
+        tip:Show()
     end
 end
 
