@@ -47,6 +47,8 @@ local addon = {
     GetMarkerScale = function() return 1 end,
 }
 assert(loadfile("Glow.lua"))("GatherGlow", addon)
+addon.db = {combatFade=true}
+function ui:SetAlpha(value) self.alpha = value end
 local events, glow, flash = frames[1], frames[2], animations[2]
 for _, case in ipairs({{"GatherHerbs", 316447}, {"Mine", 316528}}) do
     local flashes, cues = flash.plays, #sounds
@@ -79,9 +81,11 @@ for _, case in ipairs({{"GatherHerbs", 316447}, {"Mine", 316528}}) do
     check(4, 3)
     combat, node = true, "D"
     check(5, 3)
+    assert(glow.alpha == 0.35)
     combat = false
     events:OnEvent("PLAYER_REGEN_ENABLED")
     check(5, 4)
+    assert(glow.alpha == 1)
     addon.SetGlowEnabled(false)
 end
 print("PASS gathering flashes and sounds")

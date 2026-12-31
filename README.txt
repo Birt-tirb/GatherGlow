@@ -1,4 +1,9 @@
-GatherGlow 0.1.40 for World of Warcraft
+GatherGlow 0.1.41 for World of Warcraft
+
+Recent herb and ore pins fade for two minutes and brighten by five minutes.
+This shows gathering history only. Older pins start at one recorded gather.
+Settings include profession switches, minimap pin size, combat dimming and
+a confirmed reset of saved herb and ore locations across characters.
 
 Hover over any minimap pin from GatherGlow for approximate distance to the saved spot.
 Hover over herb and ore minimap pins to see when you last gathered there.

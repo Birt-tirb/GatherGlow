@@ -122,7 +122,7 @@ local function RefreshProfessions()
 end
 
 function addon.HasProfession(kind)
-    return learnedProfessions[kind] == true
+    return learnedProfessions[kind] == true and (not addon.db or addon.db[kind .. "Enabled"] ~= false)
 end
 
 local function RefreshSettings()
@@ -194,8 +194,14 @@ events:SetScript("OnEvent", function(self, event, argument)
         addon.db.alertVolume = addon.GetAlertVolume()
     end
     addon.db.markerSize = GetMarkerSize()
+    local size = addon.db.pinSize
+    if type(size) ~= "number" or size ~= size or size < 8 or size > 28 then size = 14 end
+    addon.db.pinSize = math.floor(size + 0.5)
+    if type(addon.db.combatFade) ~= "boolean" then addon.db.combatFade = false end
     RefreshProfessions()
     for _, definition in ipairs(addon.IconSettings) do
+        local key = definition.kind .. "Enabled"
+        if type(addon.db[key]) ~= "boolean" then addon.db[key] = true end
         if not definition.byID[addon.db[definition.key]] then
             addon.db[definition.key] = "default"
         end
@@ -310,6 +316,39 @@ events:SetScript("OnEvent", function(self, event, argument)
     end
     -- Blizzard's global Options search calls section-header visibility directly.
     -- Keep this note static so searching never enters an addon-owned predicate.
+    local function option(key, label, default, description, callback)
+        local entry = Settings.RegisterAddOnSetting(category, "GATHERGLOW_" .. key:upper(),
+            key, addon.db, Settings.VarType.Boolean, label, default)
+        entry:SetValueChangedCallback(callback)
+        Settings.CreateCheckbox(category, entry, description):SetParentInitializer(enableInitializer, function()
+            return addon.db.enabled
+        end)
+    end
+    for _, pair in ipairs({{"herb","Herbalism"}, {"ore","Mining"}, {"skinning","Skinning"}, {"fishing","Fishing"}}) do
+        option(pair[1] .. "Enabled", pair[2], true,
+            "Enable GatherGlow for this profession when learned. Turning it off preserves saved spots.",
+            function() ApplyEnabled(addon.db.enabled) end)
+    end
+    option("combatFade", "Dim markers in combat", false,
+        "Reduce world marker brightness during combat. Minimap pins stay unchanged.", function() addon.RefreshGlow() end)
+    local pinSetting = Settings.RegisterAddOnSetting(category, "GATHERGLOW_PIN_SIZE", "pinSize",
+        addon.db, Settings.VarType.Number, "Minimap pin size", 14)
+    pinSetting:SetValueChangedCallback(function() addon.RefreshFishing() end)
+    local pinOptions = Settings.CreateSliderOptions(8, 28, 1)
+    pinOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value) return tostring(value) end)
+    Settings.CreateSlider(category, pinSetting, pinOptions, "Size of saved herb, ore and fishing pins."):SetParentInitializer(minimapInitializer, function()
+        return addon.db.enabled and addon.db.showMinimapPins
+    end)
+    if CreateSettingsButtonInitializer and StaticPopupDialogs and StaticPopup_Show then
+        StaticPopupDialogs.GATHERGLOW_CLEAR_SPOTS = {
+            text = "Clear all GatherGlow herb and ore locations, times and counts for all characters on this account and client? Fishing spots and settings will stay. This cannot be undone.",
+            button1 = "Clear locations", button2 = CANCEL, timeout = 0, whileDead = true, hideOnEscape = true,
+            OnAccept = function() addon.ClearGatherSpots() end,
+        }
+        layout:AddInitializer(CreateSettingsButtonInitializer("Saved locations", "Clear locations",
+            function() StaticPopup_Show("GATHERGLOW_CLEAR_SPOTS") end,
+            "Remove saved herbs and ore for this account and client.", true))
+    end
     local skinningHelp = CreateSettingsListSectionHeaderInitializer(
         "Skinning setup",
         "For characters with Skinning, enable Enemy Unit Nameplate under Esc > Options > Gameplay > Nameplates so WoW can show corpse markers."

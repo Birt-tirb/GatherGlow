@@ -677,6 +677,7 @@ function addon.RefreshGlow()
         return
     end
 
+    glow:SetAlpha(addon.db and addon.db.combatFade and InCombatLockdown() and 0.35 or 1)
     local corpse = addon.HasProfession("skinning") and IsCorpse(interactUnit) == true
     UpdateCorpsePlate(corpse)
 

@@ -1,7 +1,7 @@
 local _, addon = ...
 
 local UPDATE_INTERVAL = 0.1
-local PIN_SIZE = 14
+local pinSize = 14
 local PIN_ALPHA = 0.5
 local PIN_TOOLTIPS = {
     fishing = "Known fishing spot—may be empty",
@@ -113,8 +113,6 @@ local function getPin(index, kind, texture)
     local pin = pins[index]
     if not pin then
         pin = overlay:CreateTexture(nil, "OVERLAY")
-        pin:SetSize(PIN_SIZE, PIN_SIZE)
-        pin:SetAlpha(PIN_ALPHA)
         pins[index] = pin
     end
     pin.kind = kind
@@ -145,6 +143,7 @@ end
 
 local function pinTooltip(pin)
     local text = PIN_TOOLTIPS[pin.kind]
+    if pin.count then text = text .. "\nTimes gathered: " .. pin.count end
     local stamp = pin.lastGathered
     if pin.kind == "fishing" or not finite(stamp) or stamp <= 0 then return text end
     local current = addon.GetGatherTimestamp()
@@ -212,7 +211,7 @@ local function updateTooltip(visible)
         return
     end
     local x, y = cursorX / scale - centerX, cursorY / scale - centerY
-    local halfSize = PIN_SIZE / 2
+    local halfSize = pinSize / 2
     local hovered, nearest
     for index = 1, visible do
         local pin = pins[index]
@@ -261,6 +260,7 @@ local function updateTooltip(visible)
 end
 
 local function updatePins()
+    pinSize = addon.db and addon.db.pinSize or 14
     local textures = {}
     for kind in pairs(PIN_TOOLTIPS) do
         if addon.HasProfession(kind) then
@@ -290,7 +290,7 @@ local function updatePins()
     local width, height = Minimap:GetSize()
     if not continent or not finite(radius) or radius <= 0
         or not finite(facing) or not finite(width) or not finite(height)
-        or width <= PIN_SIZE + 2 or height <= PIN_SIZE + 2 then
+        or width <= pinSize + 2 or height <= pinSize + 2 then
         hidePins(0)
         return
     end
@@ -301,13 +301,14 @@ local function updatePins()
 
     local cosine, sine = math.cos(facing), math.sin(facing)
     local scaleX, scaleY = width / (2 * radius), height / (2 * radius)
-    local inset = 1 - (PIN_SIZE + 2) / math.min(width, height)
+    local inset = 1 - (pinSize + 2) / math.min(width, height)
     local insetRadius = radius * inset
     local radiusSquared = insetRadius * insetRadius
     local shape = GetMinimapShape and GetMinimapShape()
     local square = isReadable(shape) and shape == "SQUARE"
     local visible = 0
 
+    local now = addon.GetGatherTimestamp and addon.GetGatherTimestamp()
     local function drawSpots(defaultKind, spots, first, last)
         for index = first or 1, last or #spots do
             local spot = spots[index]
@@ -323,7 +324,14 @@ local function updatePins()
                     or (not square and x * x + y * y <= radiusSquared) then
                     visible = visible + 1
                     local pin = getPin(visible, kind, texture)
-                    pin.lastGathered = spot.lastGathered
+                    pin.lastGathered, pin.count = spot.lastGathered, spot.count
+                    local alpha = PIN_ALPHA
+                    if now and finite(spot.lastGathered) and spot.lastGathered > 0 and now >= spot.lastGathered then
+                        local age = now - spot.lastGathered
+                        if age < 300 then alpha = 0.15 + 0.35 * math.max(0, age - 120) / 180 end
+                    end
+                    pin:SetSize(pinSize, pinSize)
+                    pin:SetAlpha(alpha)
                     pin.distanceSquared = east * east + north * north
                     pin.x, pin.y = x * scaleX, y * scaleY
                     pin:ClearAllPoints()

@@ -1,6 +1,6 @@
 # GatherGlow
 
-**GatherGlow 0.1.40** fixes missing minimap pin tooltips for **WoW Retail 12.1.7** and **WoW Forever 1.60.1**. [Download the latest stable release](https://github.com/Birt-tirb/GatherGlow/releases/latest).
+**GatherGlow 0.1.41** adds gathering counts, recent pin fading and new display controls for **WoW Retail 12.1.7** and **WoW Forever 1.60.1**. [Download the latest stable release](https://github.com/Birt-tirb/GatherGlow/releases/latest).
 
 GatherGlow marks the gathering target WoW selects for the Interact Key. By default, a green leaf marks herbs, a blue crystal marks ore, and an amber hide marks skinnable corpses. Each character sees only the professions they know.
 
@@ -67,6 +67,15 @@ The 16 TGA textures ship with the addon. The Python scripts in [tools](tools) re
 GatherGlow's original code, documentation and artwork use the [MIT License](LICENSE). The fishing data comes from GatherLite and Extreme FishingKit. See the [Azeroth data notice](PoolData-LICENSE.txt) and [expansion data notice](PoolDataExpansion-LICENSE.txt) for attribution and licensing.
 
 ## Changelog
+
+### 0.1.41
+
+- Recently gathered herb and ore pins stay faint for two minutes, then brighten gradually until five minutes have passed. This shows gathering history only. The spot may still be empty.
+- Adjust minimap pin size from 8 to 28 independently of world markers.
+- Hover over herb and ore pins to see Times gathered. Older spots start at one because earlier versions did not track repeat gathers.
+- Turn Herbalism, Mining, Skinning and Fishing on or off individually. Learned professions start enabled.
+- Optionally dim world markers in combat. This starts off.
+- Clear saved herb and ore locations, times and counts after confirmation. This affects all characters on the same account and game client. Fishing spots and settings stay intact.
 
 ### 0.1.40
 

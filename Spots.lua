@@ -121,7 +121,7 @@ local function loadBucket(grid, continent, kind, north10, west10)
     return rows[row][column]
 end
 
-local function addSpot(continent, kind, north, west, lastGathered, grid)
+local function addSpot(continent, kind, north, west, lastGathered, grid, count)
     local north10, west10 = tenths(north), tenths(west)
     local spots = byContinent[continent] or {}
     byContinent[continent] = spots
@@ -136,17 +136,23 @@ local function addSpot(continent, kind, north, west, lastGathered, grid)
     -- Keep the first position and the newest known time, even at the spot cap.
     -- Only the flat record is saved, so the sorted index never changes its order.
     if existing then
+        -- Rebuilding the index must never count as another harvest.
+        if not grid then
+            existing.count = math.min(2147483647, existing.count + 1)
+            existing.record[6] = existing.count
+        end
         if lastGathered and (not existing.lastGathered or lastGathered > existing.lastGathered) then
             existing.lastGathered = lastGathered
             existing.record[5] = lastGathered
             return true
         end
-        return false
+        return not grid
     end
     if #saved >= MAX_SPOTS then return false end
-    local record = { continent, kind, north10 / 10, west10 / 10, lastGathered }
+    if not integer(count, 1, 2147483647) then count = 1 end
+    local record = { continent, kind, north10 / 10, west10 / 10, lastGathered, count }
     local spot = { kind = kind, north = record[3], west = record[4],
-        lastGathered = lastGathered, record = record }
+        lastGathered = lastGathered, count = count, record = record }
     if bucket then
         bucket[#bucket + 1] = spot
         spots[#spots + 1] = spot
@@ -177,7 +183,7 @@ local function loadSpots()
                     -- Existing four-field saves have no harvest date to display.
                     local stamp = record[5]
                     if not integer(stamp, 1, current) then stamp = nil end
-                    addSpot(continent, kind, north, west, stamp, grid)
+                    addSpot(continent, kind, north, west, stamp, grid, record[6])
                 end
             end
         end
@@ -191,6 +197,14 @@ end
 
 -- Cached arrays are sorted northward and are read-only to consumers. Recording
 -- and visibility have separate switches; hiding pins does not stop learning.
+function addon.ClearGatherSpots()
+    if not addon.db then return end
+    pending, cachedDB = nil, nil
+    addon.db.gatherSpots = {}
+    loadSpots()
+    addon.RefreshFishing()
+end
+
 function addon.GetGatherSpots(continent)
     if not integer(continent, 0, 65535) or not loadSpots() then return empty end
     return byContinent[continent] or empty
