@@ -1,6 +1,6 @@
 # GatherGlow
 
-**GatherGlow 0.1.41** adds gathering counts, recent pin fading and new display controls for **WoW Retail 12.1.7** and **WoW Forever 1.60.1**. [Download the latest stable release](https://github.com/Birt-tirb/GatherGlow/releases/latest).
+**GatherGlow 0.1.42** improves gather recording, alerts and minimap performance for **WoW Retail 12.1.7** and **WoW Forever 1.60.1**. [Download the latest stable release](https://github.com/Birt-tirb/GatherGlow/releases/latest).
 
 GatherGlow marks the gathering target WoW selects for the Interact Key. By default, a green leaf marks herbs, a blue crystal marks ore, and an amber hide marks skinnable corpses. Each character sees only the professions they know.
 
@@ -50,7 +50,7 @@ Choices apply immediately and are saved. Each design covers its whole category. 
 
 ## What to expect
 
-Herbs chime and ore plays an anvil strike once per encounter. A readable interaction cursor can trigger a cue before a nameplate appears. Combat delays the cue until WoW still detects the node after the fight. A node can chime again after 25 seconds out of view.
+Herbs chime and ore plays an anvil strike once per encounter. A readable interaction cursor can trigger a cue before a nameplate appears. Combat delays the cue until WoW still detects the node after the fight. A node can chime again after 25 seconds out of view. With no readable node ID, a one-second gap starts a new encounter. A previously known ID gets three seconds to return.
 
 Skinning stays silent. Enable **Enemy Unit Nameplate** under **Gameplay > Nameplates** and loot the corpse. GatherGlow shows one skinning marker, using the selected corpse as a fallback when its nameplate and skinning information are available. It temporarily requests a corpse interaction nameplate if a skinning icon is selected, then restores the previous setting when you move away.
 
@@ -58,7 +58,7 @@ GatherGlow learns approximate herb and ore locations after a successful gather w
 
 Hover over a herb or ore pin to see **Last gathered just now** or how many minutes, hours or days have passed. The time updates after a successful gather and carries over between sessions. Older pins show a time once you gather there again. A spot may still be empty, regardless of how long ago you visited.
 
-Faint minimap pins mark possible locations that may be empty. Herb and ore pins come from your own gathers. The fishing catalogue is partial and covers only the areas listed above. Fishing pins mark known pools and some wreckage. Native minimap tooltips take priority.
+Faint minimap pins mark possible locations that may be empty. Herb and ore pins come from your own gathers. The fishing catalogue is partial and covers only the areas listed above. Fishing pins mark known pools and some wreckage. GatherGlow uses a separate tooltip and leaves native tooltips intact.
 
 ## Icon source and credits
 
@@ -67,6 +67,14 @@ The 16 TGA textures ship with the addon. The Python scripts in [tools](tools) re
 GatherGlow's original code, documentation and artwork use the [MIT License](LICENSE). The fishing data comes from GatherLite and Extreme FishingKit. See the [Azeroth data notice](PoolData-LICENSE.txt) and [expansion data notice](PoolDataExpansion-LICENSE.txt) for attribution and licensing.
 
 ## Changelog
+
+### 0.1.42
+
+- Fixed empty loot windows and duplicate cast events inflating gather counts. GatherGlow checks the loot source when WoW provides a matching node ID.
+- Preserved late loot across unrelated spell casts and cancelled pending records when a profession is switched off.
+- Merged duplicate spot counts and corrected future timestamps on the next timed gather.
+- Reduced missed chimes when node IDs are unavailable and repeat flashes when the same nameplate briefly disappears.
+- Reduced redundant minimap and marker updates. Updated tooltip instructions. No new settings.
 
 ### 0.1.41
 

@@ -76,6 +76,8 @@ local function PlayGatheringSound(kind, volume)
 end
 
 local encounterGrace = 25
+local anonymousGrace, identityDropoutGrace = 1, 3
+local lastAlpha, lostGUID, lostAt
 local chimeEncounters = {}
 local recentChimeEncounter
 
@@ -578,6 +580,9 @@ end
 
 local function ClearGlow()
     if activePlate then
+        if enabled and inWorld and activeGUID and activeInRange and gatheringChimes[activeKind] then
+            lostGUID, lostAt = activeGUID, GetTime()
+        end
         activePlate, activeKind, activeInRange, activeGUID = nil, nil, nil, nil
         StopFlash()
         pulse:Stop()
@@ -596,7 +601,7 @@ local function UpdateGatheringChime(plate, kind, guid)
     local encounter = guid and chimeEncounters[guid]
     local function CanReuse(previous)
         return previous and previous.kind == kind
-            and now - previous.lastSeen < encounterGrace
+            and now - previous.lastSeen < (previous.guid and identityDropoutGrace or anonymousGrace)
             and (not guid or not previous.guid or guid == previous.guid)
             and (not plate or not previous.plate or plate == previous.plate)
     end
@@ -659,7 +664,14 @@ local function ShowGlow(plate, kind, guid)
         activeGUID = guid or activeGUID
         return true
     end
-    if not sameTarget then activeInRange = nil end
+    if not sameTarget then
+        activeInRange = nil
+        if guid and guid == lostGUID and GetTime() - lostAt < anonymousGrace then
+            activeInRange = true
+            halo:SetAlpha(0.9)
+        end
+    end
+    lostGUID = nil
     activePlate, activeKind, activeGUID = plate, kind, guid
     local style = glowStyles[kind]
     if halo.SetVertexColor then
@@ -677,7 +689,8 @@ function addon.RefreshGlow()
         return
     end
 
-    glow:SetAlpha(addon.db and addon.db.combatFade and InCombatLockdown() and 0.35 or 1)
+    local alpha = addon.db and addon.db.combatFade and InCombatLockdown() and 0.35 or 1
+    if alpha ~= lastAlpha then glow:SetAlpha(alpha); lastAlpha = alpha end
     local corpse = addon.HasProfession("skinning") and IsCorpse(interactUnit) == true
     UpdateCorpsePlate(corpse)
 
@@ -710,6 +723,13 @@ function addon.RefreshGlow()
             UpdateGlowRange(interactUnit)
         end
         return
+    end
+
+    if gatheringObject and not plate then
+        local range = TryRead(UnitIsInInteractRange, interactUnit)
+        if not issecretvalue(range) and range == false then
+            activeInRange, lostGUID = nil, nil
+        end
     end
 
     -- Use the selected corpse's own visible nameplate when soft targeting
@@ -785,6 +805,7 @@ function addon.SetGlowEnabled(value)
         return
     end
     enabled = value
+    if not enabled then lostGUID = nil end
     if enabled then
         manualSettings = {}
     end
@@ -815,6 +836,7 @@ events:SetScript("OnEvent", function(_, event, name, value)
         chimeEncounters = {}
         recentChimeEncounter = nil
         ClearGlow()
+        lostGUID = nil
         UpdateCorpsePlate(false)
     elseif event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_REGEN_ENABLED" then
         if event == "PLAYER_ENTERING_WORLD" then inWorld = true end

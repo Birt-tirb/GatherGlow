@@ -26,7 +26,8 @@ local spellKinds = {
     [309835] = "ore", [366260] = "ore", [423341] = "ore", [471013] = "ore",
 }
 local roots = { herb = 2366, ore = 2575 }
-local events, enabled, pending
+local events, enabled, pending, awaiting
+local completed, nextCast = {}, 1
 local cachedDB, saved, byContinent
 local empty = {}
 
@@ -137,11 +138,12 @@ local function addSpot(continent, kind, north, west, lastGathered, grid, count)
     -- Only the flat record is saved, so the sorted index never changes its order.
     if existing then
         -- Rebuilding the index must never count as another harvest.
-        if not grid then
-            existing.count = math.min(2147483647, existing.count + 1)
+        local increment = not grid and 1 or (integer(count, 1, 2147483647) and count or 0)
+        if increment > 0 then
+            existing.count = math.min(2147483647, existing.count + increment)
             existing.record[6] = existing.count
         end
-        if lastGathered and (not existing.lastGathered or lastGathered > existing.lastGathered) then
+        if lastGathered and (not existing.lastGathered or not grid or lastGathered > existing.lastGathered) then
             existing.lastGathered = lastGathered
             existing.record[5] = lastGathered
             return true
@@ -199,7 +201,7 @@ end
 -- and visibility have separate switches; hiding pins does not stop learning.
 function addon.ClearGatherSpots()
     if not addon.db then return end
-    pending, cachedDB = nil, nil
+    pending, awaiting, cachedDB = nil, nil, nil
     addon.db.gatherSpots = {}
     loadSpots()
     addon.RefreshFishing()
@@ -284,6 +286,8 @@ end
 local function saveAttempt(attempt)
     if not canRecord(attempt.kind) or not nearby(attempt) or not loadSpots() then return end
     if addSpot(attempt.continent, attempt.kind, attempt.north, attempt.west, addon.GetGatherTimestamp()) then
+        completed[nextCast] = attempt.castGUID
+        nextCast = nextCast % 32 + 1
         if addon.RefreshFishing then addon.RefreshFishing() end
     end
 end
@@ -296,29 +300,39 @@ local function confirm(attempt, currentTime)
         attempt.looted = nil
         return
     end
-    pending = nil
+    if pending == attempt then pending = nil else awaiting = nil end
     if math.abs(attempt.succeeded - attempt.looted) <= LOOT_GRACE_SECONDS
         and currentTime - attempt.started <= MAX_CAST_SECONDS then
         saveAttempt(attempt)
     end
 end
 
-local function lootCanConfirm(isFromItem)
+-- Only bind a readable game object that matches the named cast target.
+local function castSource(target)
+    if not UnitGUID or not UnitName or not readable(target) or type(target) ~= "string" or target == "" then return end
+    local ok, name = pcall(UnitName, "softinteract")
+    if not ok or not readable(name) or name ~= target then return end
+    local valid, guid = pcall(UnitGUID, "softinteract")
+    if valid and readable(guid) and type(guid) == "string" and guid:match("^GameObject%-") then return guid end
+end
+
+local function lootCanConfirm(isFromItem, attempt)
     if not readable(isFromItem) or isFromItem == true then return false end
     -- Readable sources can rule out unrelated corpse/container loot. Some
     -- clients/autoloot paths omit sources, so absence is not a requirement.
-    if not GetLootSourceInfo or not GetNumLootItems then return true end
+    if not GetNumLootItems then return true end
     local count = GetNumLootItems()
     if not readable(count) then return false end
     if count == nil then return true end
-    if not integer(count, 0, 100) then return false end
+    if not integer(count, 1, 100) then return false end
+    if not GetLootSourceInfo then return true end
     for slot = 1, count do
         local sources = { GetLootSourceInfo(slot) }
         for index = 1, #sources, 2 do
             local guid = sources[index]
             if not readable(guid) then return false end
             if guid ~= nil then
-                if type(guid) ~= "string" or not guid:match("^GameObject%-") then return false end
+                if (attempt.source and guid ~= attempt.source) or type(guid) ~= "string" or not guid:match("^GameObject%-") then return false end
             end
         end
     end
@@ -327,13 +341,19 @@ end
 
 local function onEvent(_, event, unit, argument, spellID, sentSpellID)
     if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
-        pending = nil
+        pending, awaiting = nil, nil
         return
     end
     local currentTime = now()
-    if not currentTime then pending = nil; return end
+    if not currentTime then pending, awaiting = nil, nil; return end
+    if awaiting and currentTime - awaiting.succeeded > LOOT_GRACE_SECONDS then awaiting = nil end
     if pending and currentTime - pending.started > MAX_CAST_SECONDS then pending = nil end
     if event == "LOOT_OPENED" then
+        if awaiting and nearby(awaiting) and lootCanConfirm(argument, awaiting) then
+            awaiting.looted = currentTime
+            confirm(awaiting, currentTime)
+            return
+        end
         if not pending then return end
         -- Classic supplies only autoLoot. Retail and Forever add isFromItem.
         -- A matching success is still required in either event order.
@@ -341,7 +361,7 @@ local function onEvent(_, event, unit, argument, spellID, sentSpellID)
             pending = nil
             return
         end
-        if not lootCanConfirm(argument) then return end
+        if not lootCanConfirm(argument, pending) then return end
         if not nearby(pending) then pending = nil; return end
         pending.looted = currentTime
         confirm(pending, currentTime)
@@ -349,16 +369,27 @@ local function onEvent(_, event, unit, argument, spellID, sentSpellID)
     end
     if not readable(unit) or unit ~= "player" then return end
     if event == "UNIT_SPELLCAST_SENT" then
-        pending = nil
         local castGUID = spellID
+        if not readable(castGUID) or type(castGUID) ~= "string" or castGUID == "" then return end
+        for _, guid in ipairs(completed) do if guid == castGUID then return end end
+        if (pending and pending.castGUID == castGUID) or (awaiting and awaiting.castGUID == castGUID) then return end
+        -- Opening a container supersedes any unconfirmed harvest.
+        if readable(sentSpellID) and sentSpellID == 3365 then
+            awaiting = nil
+        elseif pending and pending.succeeded and currentTime - pending.succeeded <= LOOT_GRACE_SECONDS then
+            awaiting = pending
+        end
+        pending = nil
         local kind = gatherKind(sentSpellID)
-        if not kind or not canRecord(kind) or not readable(castGUID)
-            or type(castGUID) ~= "string" or castGUID == "" then return end
+        if not kind or not canRecord(kind) then return end
         local continent, north, west = playerPosition()
         if not continent then return end
-        pending = { kind = kind, spellID = sentSpellID, castGUID = castGUID,
+        pending = { source = castSource(argument), kind = kind, spellID = sentSpellID, castGUID = castGUID,
             continent = continent, north = north, west = west, started = currentTime }
         return
+    end
+    if awaiting and readable(argument) and argument == awaiting.castGUID and event ~= "UNIT_SPELLCAST_SUCCEEDED" then
+        awaiting = nil
     end
     if not pending then return end
     local castGUID = argument
@@ -375,6 +406,8 @@ end
 function addon.SetSpotRecordingEnabled(value)
     enabled = readable(value) and value == true
     loadSpots()
+    if pending and not canRecord(pending.kind) then pending = nil end
+    if awaiting and not canRecord(awaiting.kind) then awaiting = nil end
     if not enabled then
         pending = nil
         if events then events:UnregisterAllEvents() end

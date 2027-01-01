@@ -109,6 +109,7 @@ local function indexPools()
     end
 end
 
+local visiblePins = 0
 local function getPin(index, kind, texture)
     local pin = pins[index]
     if not pin then
@@ -116,7 +117,7 @@ local function getPin(index, kind, texture)
         pins[index] = pin
     end
     pin.kind = kind
-    pin:SetTexture(texture)
+    if pin.lastTexture ~= texture then pin:SetTexture(texture); pin.lastTexture = texture end
     return pin
 end
 
@@ -133,9 +134,10 @@ local function hideTooltip()
 end
 
 local function hidePins(visible)
-    for index = visible + 1, #pins do
+    for index = visible + 1, visiblePins do
         pins[index]:Hide()
     end
+    visiblePins = visible
     if visible == 0 then
         hideTooltip()
     end
@@ -330,13 +332,13 @@ local function updatePins()
                         local age = now - spot.lastGathered
                         if age < 300 then alpha = 0.15 + 0.35 * math.max(0, age - 120) / 180 end
                     end
-                    pin:SetSize(pinSize, pinSize)
-                    pin:SetAlpha(alpha)
+                    if pin.lastSize ~= pinSize then pin:SetSize(pinSize, pinSize); pin.lastSize = pinSize end
+                    if pin.lastAlpha ~= alpha then pin:SetAlpha(alpha); pin.lastAlpha = alpha end
                     pin.distanceSquared = east * east + north * north
                     pin.x, pin.y = x * scaleX, y * scaleY
                     pin:ClearAllPoints()
                     pin:SetPoint("CENTER", overlay, "CENTER", pin.x, pin.y)
-                    pin:Show()
+                    if visible > visiblePins then pin:Show() end
                 end
             end
         end

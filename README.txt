@@ -1,4 +1,4 @@
-GatherGlow 0.1.41 for World of Warcraft
+GatherGlow 0.1.42 for World of Warcraft
 
 Recent herb and ore pins fade for two minutes and brighten by five minutes.
 This shows gathering history only. Older pins start at one recorded gather.
@@ -96,7 +96,7 @@ GatherGlow checks WoW's current gathering target without waiting for its
 nameplate. A readable herb or ore cursor can trigger the existing sound
 before a world marker is available. World markers still need a nameplate.
 Actual cursor availability and detection distance are controlled by WoW.
-The same node can chime again after it has been out of view for 25 seconds.
+The same node can chime again after it has been out of view for 25 seconds. Without a readable node ID, a one-second gap starts a new encounter. A previously known ID gets three seconds to return.
 During combat, the addon waits and only chimes if WoW still detects the node
 as the current gathering target after the fight. Skinning is silent.
 
@@ -126,7 +126,7 @@ Faint fishing pins use your selected icon, a blue fish by default.
 Hover a saved pin to see
 Known fishing spot—may be empty
 These pins mark possible locations, not confirmed active pools. Check the water
-for an active pool when you get there. Native minimap tooltips take priority.
+for an active pool when you get there. GatherGlow uses a separate tooltip and leaves native tooltips intact.
 Classic estimates pin scale from minimap zoom. Indoor locations may be less
 precise. See PoolData-LICENSE.txt and PoolDataExpansion-LICENSE.txt for credits.
 

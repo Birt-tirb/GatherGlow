@@ -88,4 +88,23 @@ for _, case in ipairs({{"GatherHerbs", 316447}, {"Mine", 316528}}) do
     assert(glow.alpha == 1)
     addon.SetGlowEnabled(false)
 end
+local clock = 200
+function GetTime() return clock end
+plate, cursor, node, combat = {unitToken="nameplate1"}, "GatherHerbs", "A", false
+addon.SetGlowEnabled(true)
+local plays = flash.plays
+plate = nil
+addon.RefreshGlow()
+plate = {unitToken="nameplate1"}
+addon.RefreshGlow()
+assert(flash.plays == plays, "brief plate loss replayed the flash")
+addon.SetGlowEnabled(false)
+function UnitGUID() return secret end
+addon.SetGlowEnabled(true)
+local cues = #sounds
+node = nil
+addon.RefreshGlow()
+clock, node = 202, "B"
+addon.RefreshGlow()
+assert(#sounds == cues+1, "anonymous node inherited a long cooldown")
 print("PASS gathering flashes and sounds")
